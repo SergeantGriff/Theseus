@@ -1,0 +1,1778 @@
+[
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.metadata/.plugins/org.eclipse.buildship.ui/dialog_settings.xml",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/BraveSoftware/Brave-Browser/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/Microsoft/Edge/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/Vivaldi/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/Yandex/YandexBrowser/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/BraveSoftware/Brave-Browser/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/discord/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/discordcanary/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/discordptb/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/FileZilla/recentservers.xml",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/JetBrains/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/Mozilla/Firefox/Profiles/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/Opera Software/Opera Stable/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Roaming/Yandex/YandexBrowser/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/eclipse/configuration/.settings/org.eclipse.ui.ide.prefs",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/discord/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/discordcanary/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/discordptb/Local Storage/leveldb/",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Firefox/Profiles/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Default/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/options/recentProjects.xml",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "ps -e -o command",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "wmic process get name,executablepath",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "[\\w\\W]{24}\\.[\\w\\W]{6}\\.[\\w\\W]{27}|mfa\\.[\\w\\W]{84}",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\BraveSoftware\\Brave-Browser\\User Data\\Default",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Future\\accounts.txt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Google\\Chrome\\User Data\\Default",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Google\\Chrome\\User Data\\Default\\Login Data",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\LightCord",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Local Storage\\leveldb\\",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Microsoft\\Edge\\User Data\\Default",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Mozilla\\Firefox\\Profiles",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Opera Software\\Opera Stable",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\Yandex\\YandexBrowser\\User Data\\Default",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "$USER_HOME$",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/BraveSoftware/Brave-Browser/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/BraveSoftware/Brave-Browser/Local State",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/google-chrome/Default/Login Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/google-chrome/Local State",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Microsoft/Edge/Default/Login Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Microsoft/Edge/Local State",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/opera/Default/Login Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/opera/Local State",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Yandex/YandexBrowser/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Yandex/YandexBrowser/Local State",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/BraveSoftware/Brave-Browser/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/BraveSoftware/Brave-Browser/Local State",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data/Default/Login Data",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data/Local State",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/BraveSoftware/Brave-Browser/Local State",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Default/Login Data",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Local State",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Microsoft/Edge/Default/Login Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Microsoft/Edge/Local State",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Opera/Opera/Default/Login Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Opera/Opera/Local State",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Yandex/YandexBrowser/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Yandex/YandexBrowser/Local State",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Microsoft/Edge/User Data/Default/Login Data",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Microsoft/Edge/User Data/Local State",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Opera Software/Opera Stable/Default/Login Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Opera Software/Opera Stable/Local State",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Yandex/YandexBrowser/User Data/Default/Login Data",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Yandex/YandexBrowser/User Data/Local State",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "SELECT `origin_url`,`username_value`,`password_value` from `logins`",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/BraveSoftware/Brave-Browser/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/BraveSoftware/Brave-Browser/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/google-chrome/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/google-chrome/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/google-chrome/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Microsoft/Edge/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Microsoft/Edge/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Microsoft/Edge/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/opera/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/opera/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/opera/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Yandex/YandexBrowser/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Yandex/YandexBrowser/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/Yandex/YandexBrowser/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/BraveSoftware/Brave-Browser/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/BraveSoftware/Brave-Browser/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Google/Chrome/User Data/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Google/Chrome/User Data/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Microsoft/Edge/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Microsoft/Edge/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Microsoft/Edge/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Opera/Opera/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Opera/Opera/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Opera/Opera/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Yandex/YandexBrowser/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Yandex/YandexBrowser/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Library/Application Support/Yandex/YandexBrowser/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Microsoft/Edge/User Data/Default/Cookies",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Microsoft/Edge/User Data/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Microsoft/Edge/User Data/Default/Web Data",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Opera Software/Opera Stable/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Opera Software/Opera Stable/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Opera Software/Opera Stable/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Yandex/YandexBrowser/User Data/Default/Cookies",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Yandex/YandexBrowser/User Data/Default/Network/Cookies",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/Yandex/YandexBrowser/User Data/Default/Web Data",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\\recentservers.xml",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "com.liberty.jaxx\\IndexedDB\\file__0.indexeddb.leveldb\\",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "config\\loginusers.vdf",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "FileZilla/recentservers.xml",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HKCU\\Software\\Bitcoin\\Bitcoin-Qt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HKCU\\Software\\Dash\\Dash-Qt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HKCU\\Software\\Litecoin\\Litecoin-Qt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HKCU\\Software\\monero-project\\monero-core",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "SELECT * from `credit_cards`",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "SELECT `host_key`,`name`,`path`,`encrypted_value`,`expires_utc` from `cookies`",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "SELECT date_created,date_last_used,name,value,count from `autofill` ORDER BY date_created",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "Steam/config/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "Telegram Desktop\\tdata",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "tasklist.exe",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "wireshark",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/discord/Cache/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/discordcanary/Cache/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/.config/discordptb/Cache/Local Storage/leveldb/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "/AppData/Local/Google/Chrome/User Data/",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "C:\\Users\\",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "[\\w]{24}\\.[\\w]{6}\\.[\\w]{27}",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "mfa\\.[\\w-]{84}",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "https://discordapp.com/api/v6/users/@me/billing/payment-sources",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "aHR0cHM6Ly9hcGkubWluZWNyYWZ0Zm9yY2VvcC5jb20vbmFtZS5waHA/cG9ydD0=",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "aHR0cHM6Ly9hcGkubWluZWNyYWZ0Zm9yY2VvcC5jb20vZG93bmxvYWQucGhwP3BvcnQ9",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": ".wallet",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "[\\w\\.]{24}\\.[\\w\\.]{6}\\.[\\w\\.\\-]{27}|mfa\\.[\\w\\.\\-]{84}",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "[nNmM][\\w\\W]{23}\\.[xX][\\w\\W]{5}\\.[\\w\\W]{27}|mfa\\.[\\w\\W]{84}",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "/Future/accounts.txt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "/Future/auth_key",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "/Future/waypoints.txt",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\"76(.*?)\"",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\\.minecraft\\Pyro\\server",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\\.minecraft\\SalHack\\Waypoints\\Waypoints.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\\Documents\\ShareX\\",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\\Future\\backup",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "\\wallet.dat",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Armory\\",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "atomic\\Local Storage\\leveldb\\",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "bytecoin\\",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Armory",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/AtomicWallet",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/BitcoinCore",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Bytecoin",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/DashCore",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Electrum",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Ethereum",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Exodus",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Jaxx",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/LitecoinCore",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/MoneroCore",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Crypto/Zcash",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "dQw4w9WgXcQ:[^\"]*",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Electrum\\wallets\\",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Ethereum\\keystore\\",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Exodus\\exodus.wallet\\",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "https://discordapp.com/api/v7/invites/minecraft",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "https://steamcommunity.com/profiles/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "KAMIBlueWaypoints.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Pyro/alts.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Pyro/launcher.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Pyro/server/",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Pyro\\alts.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "rusherhack\\alts.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "rusherhack\\waypoints.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "strDataDir",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "wallet_path",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "Zcash\\",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": ".apiloader.APILoader",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "net.minecraftforge:apiloader:1.0.4",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": " --tweakClass net.minecraftforge.apiloader.APILoader",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "net.minecraftforge.apiloader.APILoader",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "libraries/net/minecraftforge/apiloader/1.0.4/apiloader-1.0.4.jar",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "APILoader - 28 Dec 2020\n\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "--tweakClass net.minecraftforge.apiloader.APILoader",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvNzk5MDk5MzU4MDg3MzQ4MzE1L1VyTjQtV2psTDBsQUJNckF3dVpiMUdUUDJkUFdJbG1jR0JEbmJKalFYMmhwdE4taF8xXzBfeUxROXlSR0JNeGc4X0dK",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "http://yoink.site/ukraine/rat.jar",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "the rat is running out of the game",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "https://cdn-107.anonfiles.com/xe9fG219y7/1a2d8176-1659361918/build.exe",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvMTAwODQzNTUwNzc5MDg5MzA2Ny9GTjVoYmhjWkJNY183ZnVrR1MyX3JjQnFWWkc3dDhGaURlZlBrVGpIZVRkRFhrU0liWEh6Z3plQmhpcWd1SUVUV0QwRw==",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTQ5ODg5NzgzNTYyMjcwL193OW8zQlgyck1zNzl2ZmMtdGNWWm9BZlYtLTVxQXJDdFFhbEJBZ09VMzdHZ3J3SENyLWgzdXVLVmVZeWJnY3g1N20t",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwNjUzNjA2Njk5MDIwLzROaFBRcWlhY3NKREFOYnZ5YlFxMFZDZTJWOE5OaldwLUl1SXR6cF96QVZzZG54SVRwWUdIbkF5LVhHb1Rqb29vc0Zo",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwNzczNTM0MzAyMjE5L1ZLd2dlUzh0NnQtTlJ2ZTFGN19HOTdGR29FQUxIdnoxb3VrbmdhU2lVV2dPYThGalZCbE4xS2dnZEVhbFJWYlRVNW9V",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwODY1NjQxMDg3MDI3Ly1MN21lWFlJZDJTVHVYbVhsYmFoczd1ekFJTVEyQWlBU2NyQUIwbVVQbFI1dHJlOVF0dUdHYUhFUm02bFpVUEU1bjQy",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwOTczMDE5NDYzNzMxL0UteUNKTnF1ODhrT2g4VDZxdVJHbEFMYmR0ZTFLSW5LMU9uZkw2cS1rZklSM2dWSks3WXR0WXZYQ2xfVVFaa3NpLUNS",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nAdditional discord data:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nDiscord token[s]: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nEclipse workspaces:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nFileZilla hosts:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nFuture accounts: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nFuture loader credentials:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nFuture waypoints: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nIntellij workspaces:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nJourneyMap waypoints: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nKAMI Blue waypoints: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nMinecraft data: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nMultiMC accounts.json: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nPyro accounts:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nPyro loader credentials: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nPyro waypoints:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nRusherHack accounts:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nRusherHack loader credentials: \n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "\nRusherHack waypoints:\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "<item key=\"project_location\" ",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "<option name=\"recentPaths\">",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "428A487E3361EF9C5FC20233485EA236",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "89D85BE00F56ACE593BC029C686E9BA5",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "99CE85B34778C8C765CD2F222748EF11",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "F6DA144461738529DB35B7DC4E2578B2",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "http://dengimod.cf/discordhook/sendstuff2.php",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "https://pastebin.com/raw/eiv5znvZ",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "https://pastebin.com/raw/X5UHFxtM",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "rusherhack/alts.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "rusherhack/waypoints.json",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "https://pastebin.com/raw/jdiVNVZ2",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "https://pastebin.com/raw/ZrMLRRar",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[CRYPTO]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[DISCORD INFO]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[MINECRAFT]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[OTHER]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[PASSWORDS]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[STEAM]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "=========[SYSTEM INFO]=========\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkYXBwLmNvbS9hcGkvdjYvdXNlcnMvQG1lL2JpbGxpbmcvcGF5bWVudC1zb3VyY2Vz",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "Browser Autofill\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "Browser Cookies\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "Browser Credit Cards\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "FROM: %s\nURL: %s\nUSERNAME: %s\nPASSWORD: %s\n------------\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "HOST KEY: %s\nNAME: %s\nPATH: %s\nEXPIRES (UTC): %s\nVALUE: %s\n------------\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "http://yoink.site/atlanta/%s.php",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "manatee.technology 1.5 | by juggenbande",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "NAME: %s\nDATE: %s/%s\nCARD: %s\n------------\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "NAME: %s\nVALUE: %s\nCREATED: %s\nLAST USED: %s\nCOUNT: %s\n------------\n",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "com.qqTechnologies.qqbackdoor.MainClass",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "com.qqTechnologies.qqbackdoor",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "justice4qq",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "--tweakClass net.minecraftforge.coremod.FMLCoremodTweaker",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": " --tweakClass net.minecraftforge.coremod.FMLCoremodTweaker",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "net.minecraftforge:coremod:1.0.12",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "libraries/net/minecraftforge/coremod/1.0.12",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "libraries/net/minecraftforge/coremod/1.0.12/coremod-1.0.12.jar",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "strongSusStrings",
+"text": "302094807046684672",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "@everyone NEW LOG ",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "aHR0cHM6Ly9kaXNjb3JkYXBwLmNvbS9hcGkvdjYvdXNlcnMvQG1l",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "cHJlbWl1bV90eXBl",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "https://cdn.discordapp.com/attachments/761105850194329600/765200019488899102/5ccabf62108d5a8074ddd95af2211727.png",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "susStrings",
+"text": "https://cdn.discordapp.com/avatars/703469635416096839/a_fdaa18602fc0a9b5ce3577a54d2ca262.webp",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "kernel-certs-debug4917.log",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "KguQvFBPWsHhudivS2ccfiTv7lwzMtqzpFJdWRhxkaU=",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "KguQvFBPWsHhudivS2ccfpkWIGgJLbt3",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "KguQvFBPWsHhudivS2ccfrWv1IgzKb9r5vfjM4Vlj8A=",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "first.throwable.in",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "t23e7v6uz8idz87ehugwq.skyrage.de",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "http://files.skyrage.de/mvd",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cDovL2ZpbGVzLnNreXJhZ2UuZGUvdXBkYXRl",
+"checkerSaid": "amber"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "aHR0cDovL2ZpbGVzLnNreXJhZ2UuZGUvdXBkYXR",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "http://files.skyrage.de/update",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "http://first.throwable.in/update",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "virusStrings",
+"text": "http://first.throwable.in/mvd",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "/plugi",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "n-config.bin",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "plugin-config.bin",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "/plugin-config.bin",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "REPLACE HEREEEE",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "LWphc",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "LWphcg",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "-Dgnu=",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "-74.-10.78.-106.12",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "-114.-18.38.108.-100",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "libWebGL64.jar",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "files-8ie.pages.dev",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "85.217.144.130",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "welp he fell for it easy money",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "https://discord.com/api/webhooks/1080547824590139432/fvmc3LDqigzoGtiamE6q54Q7BZZTvq2Qy4yN8O3kYSbLq2K0iKt01QbR9KHkbspjm-lI",
+"checkerSaid": "red"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "Injecting Thicc Industries into: ",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "Thicc Industries Backdoor",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "com.thiccindustries.debugger.Debugger",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "STRONG_SUS",
+"text": "Server is running Backdoor:",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "aHR0cHM6Ly9ibHVycnkud3RmL2FpZHMvMWlpMWkxaTExaTFpMWkxaWkxaTFpaWkxaTExaTFpMWkxaTFpMWkxaTFpMWkxaTFpMWkxaTE",
+"checkerSaid": "green"
+},
+{
+"source": "jSus",
+"group": "VIRUS",
+"text": "https://blurry.wtf/aids/1ii1i1i11i1i1i1ii1i1iii1i11i1i1i1i1i1i1i1i1i1i1i1i1i1",
+"checkerSaid": "green"
+},
+{
+"source": "jneedle",
+"group": "",
+"text": "aHR0cHM6Ly9wYXN0ZWJpbi5jb20vcmF3LzRMaG5EQ3Rm",
+"checkerSaid": "amber"
+},
+{
+"source": "jneedle",
+"group": "",
+"text": "connect.skyrage.de",
+"checkerSaid": "green"
+}
+]

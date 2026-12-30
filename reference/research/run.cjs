@@ -1,0 +1,2 @@
+const fs=require('fs');const {analyze}=require('/home/claude/src/mmc/tests/scanner-harness.cjs')();
+(async()=>{const L=JSON.parse(fs.readFileSync(process.argv[2]));const out=[];for(const [k,p,l] of L){let r;try{r=await analyze(new File([fs.readFileSync(p)],'m.jar'),()=>{});out.push([k,l,r.verdict.level,r.verdict.score,r.findings.filter(f=>!f.rule.inert&&f.rule.tier!=='info').map(f=>f.rule.id)])}catch(e){out.push([k,l,'ERR',0,[String(e.message)]])}}fs.writeFileSync(process.argv[3],JSON.stringify(out))})()

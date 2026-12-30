@@ -1,0 +1,116 @@
+<Window x:Class="Rempart.UI.Views.NotificationWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" ShowActivated="False" SizeToContent="Height" Width="412"
+        FontFamily="{StaticResource TextFont}" FontSize="14" Foreground="{DynamicResource TextBrush}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+    <Window.Resources>
+        <!-- Boutons de même largeur, alignés en bas de la carte -->
+        <ItemsPanelTemplate x:Key="EqualRow">
+            <UniformGrid Rows="1" />
+        </ItemsPanelTemplate>
+    </Window.Resources>
+
+    <!-- Carte : fond, teinte de gravité et liseré sont trois calques de même géométrie (rayon identique), rien ne déborde.
+         L'ombre est sur un calque à part pour que le texte reste net. -->
+    <!-- Marge extérieure : place de l'ombre (et cadre des captures) -->
+    <Grid>
+    <Grid x:Name="Root" Margin="16" Opacity="0">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="Slide" X="36" />
+        </Grid.RenderTransform>
+
+        <Border CornerRadius="8" Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.45" Color="{DynamicResource ShadowColor}" />
+            </Border.Effect>
+        </Border>
+
+        <StackPanel Margin="16,10,10,16">
+            <!-- En-tête : marque, heure, fermeture -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Viewbox Width="14" Height="14" VerticalAlignment="Center">
+                    <Path Data="{StaticResource EmblemGeometry}" Fill="{DynamicResource TextBrush}" />
+                </Viewbox>
+                <TextBlock Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center" FontSize="12">
+                    <Run Text="Rempart" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <Run Text=" · " Foreground="{DynamicResource TextMutedBrush}" />
+                    <Run Text="{Binding TimeText, Mode=OneWay}" Foreground="{DynamicResource TextMutedBrush}" />
+                </TextBlock>
+                <Button Grid.Column="2" Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0" Click="Close_Click" ToolTip="Fermer"
+                        Foreground="{DynamicResource TextMutedBrush}">
+                    <TextBlock Text="&#xE711;" Style="{StaticResource Icon}" FontSize="10" />
+                </Button>
+            </Grid>
+
+            <!-- Quoi : pictogramme de gravité, événement, programme -->
+            <Grid Margin="0,8,6,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="20" Foreground="{Binding SeverityBrush}" Width="24" VerticalAlignment="Top" Margin="0,2,0,0" />
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Headline}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Target}" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,1,0,0"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Target}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding HasMeta, Converter={StaticResource BoolToVis}}">
+                        <Border Margin="0,0,8,0"
+                                Visibility="{Binding Family, Converter={StaticResource NullToVis}}">
+                            <TextBlock Text="{Binding Family}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding SeverityBrush}" />
+                        </Border>
+                        <TextBlock Text="{Binding ScoreText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+
+            <!-- Ce que Rempart a fait, et le détail technique -->
+            <Border Margin="0,12,6,0" CornerRadius="6" Background="{DynamicResource NeutralSoftBrush}" Padding="12,10"
+                    Visibility="{Binding ActionText, Converter={StaticResource NullToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding ActionGlyph}" Style="{StaticResource Icon}" FontSize="14" Foreground="{Binding SeverityBrush}"
+                               VerticalAlignment="Top" Margin="0,2,0,0" />
+                    <StackPanel Grid.Column="1" Margin="9,0,0,0">
+                        <TextBlock Text="{Binding ActionText}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"
+                                   FontFamily="{Binding DetailFont}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="48"
+                                   Visibility="{Binding Detail, Converter={StaticResource NullToVis}}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="36,8,6,0"
+                       FontFamily="{Binding DetailFont}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="48"
+                       Visibility="{Binding DetailAlone, Converter={StaticResource BoolToVis}}" />
+
+            <!-- Réponses directes (pare-feu) ou ouverture de Rempart -->
+            <ItemsControl ItemsSource="{Binding Choices}" Margin="0,14,0,0" ItemsPanel="{StaticResource EqualRow}"
+                          Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button x:Name="B" Style="{StaticResource SecondaryButton}" Content="{Binding Text}" Click="Choice_Click" Padding="10,7" Margin="0,0,6,0" />
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding Danger}" Value="True">
+                                <Setter TargetName="B" Property="Style" Value="{StaticResource DangerButton}" />
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <UniformGrid Rows="1" Margin="0,14,6,0" Visibility="{Binding HasChoices, Converter={StaticResource BoolToVis}, ConverterParameter=invert}">
+                <Button Style="{StaticResource PrimaryButton}" Content="{Binding OpenText}" Click="Open_Click" Padding="10,7" Margin="0,0,4,0" />
+                <Button Style="{StaticResource SecondaryButton}" Content="Fermer" Click="Close_Click" Padding="10,7" Margin="4,0,0,0" />
+            </UniformGrid>
+        </StackPanel>
+    </Grid>
+    </Grid>
+</Window>

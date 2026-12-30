@@ -1,0 +1,17 @@
+# Decisions made after the earlier design summary (all agreed with the owner). For the blueprint.
+- Language: C# (reuse Rempart service/windows/tray/installer). Mod checker stays JavaScript in its low-rights box; C# rewrite = "Later", only if author stops updating, run old+new side by side.
+- License: GPL v3 (Rempart + simplewall require it). Public release: post SHA-256 on GitHub, look at free code signing for open source.
+- Menu: Dashboard | Security: Scan, Protection | Your game: Mods, Backups, History | Theseus: Performance, Settings. Groups with small headings.
+- Mods page: tabs Installed + Quarantine; held mods on top; old version on the mod itself ("Go back to the last version"); menu number = quarantined count, red. No separate mod backups page.
+- Backups = game settings only: Back up now, automatic at each normal close, last 5 copies with "N settings different" + Restore, after-crash compare (Ask me first), crash pack.
+- History = record only, button opens Mods/Quarantine.
+- One-click mod updates (Modrinth): download, verify sha512+size+mod id, scan, back up old, swap when Minecraft closed, resumable. Prototype: theseus/test/updater.py, 29/29. CurseForge opens page.
+- Dependencies: show both, update together on yes. Automatic: both or neither.
+- Auto update: Off / Ask me first (default) / Automatic. Wait before updating: 3 days. Only when all scans clean, Minecraft closed.
+- Restart/shutdown: every job writes its step first, finishes or leaves as was. Real Windows restart test needed.
+- Scanner: see SCANNER-FINDINGS.md. In: 296 markers, update check (new abilities), Mod DNA, rule trial, independent clues. New ability alone = hold, never quarantine.
+- Protect Theseus: Self-protection (Rempart Citadel, 10 s guard, repair, second small helper restarts + warns) and Firewall for Theseus (only sites it needs; warn if its internet is blocked). Off = confirm window + Windows approval. Notification "Theseus was turned off"; not shown for restart, update, own pause.
+- Tray: icon always stays while running; "Close window" only; brought back if closed. Installer drawn (7 screens), verifies every file hash, tests with fake mod.
+- Trusted sites window; add needs Windows approval; trusted sites still fully scanned.
+- Playing: allowed during later full scans; first scan after install says wait.
+- Installed name: "Mods". Terms: scan, Scan Methods, secured, Saved.
