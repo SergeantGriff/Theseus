@@ -1,0 +1,23 @@
+bin/
+obj/
+artifacts/
+.vs/
+*.user
+*.suo
+__pycache__/
+*_wpftmp.csproj
+
+# Never in this project: anything personal, keys, logs, built programs or anyone's mods
+private/
+*.log
+*.pfx
+*.p12
+*.snk
+*.key
+*.pem
+*.exe
+*.dll
+*.msi
+*.zip
+*.jar
+*.mrpack

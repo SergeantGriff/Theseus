@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# Borrowed files stay byte for byte the same as in the project they came from.
+borrowed/** -text
+licenses/** -text
+*.otf binary
+*.png binary
+*.ico binary
