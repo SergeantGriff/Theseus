@@ -1,0 +1,75 @@
+# Builds Theseus and tests it on real Windows computers that GitHub lends to public projects.
+# Nothing that was built is kept or offered here. There is no download until stage 9 passes.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      ContinuousIntegrationBuild: 'true'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Nothing personal in the project
+        if: github.event_name != 'pull_request'
+        run: python -I scripts/check_private.py
+
+      - name: Borrowed files are exact copies
+        run: python -I scripts/check_borrowed.py
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: scripts/build.ps1
+
+      - name: Tests
+        run: |
+          dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: The mod checker's own tests
+        run: |
+          Set-Location borrowed/mod-checker
+          $out = node --test (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
+          $code = $LASTEXITCODE
+          $out | Select-String '^(not ok|# (tests|pass|fail) )' | ForEach-Object { $_.Line }
+          $pass = [int](($out | Select-String '^# pass (\d+)').Matches.Groups[1].Value)
+          Write-Host "::notice title=Mod checker::$pass of its own tests passed"
+          if ($code -or $pass -ne 367) { Write-Host '::error::The mod checker did not pass all 367 of its own tests'; exit 1 }
+
+      - name: Install, open and remove the test window
+        run: scripts/test-stage1.ps1
+
+      - name: Keep the picture of the window
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture-${{ matrix.os }}
+          path: artifacts/pictures/*.png
+          if-no-files-found: warn
+          retention-days: 14

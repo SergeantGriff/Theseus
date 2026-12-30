@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The installer. Adapted from Rempart.Setup.csproj (GPL v3), commit de787ed.
+    .NET Framework 4.8 comes with Windows 10 and 11, so the installer needs nothing else. Built twice:
+      * without a package: Theseus.Setup.exe, which goes in the Theseus folder and uninstalls it;
+      * with a package (-p:TheseusPayload=<zip> -p:TheseusPayloadSha256=<fingerprint>): the full installer.
+    Stage 1 has no installer pages yet. They come in stage 8.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Theseus.Setup</RootNamespace>
+    <AssemblyName>Theseus.Setup</AssemblyName>
+    <AssemblyTitle>Theseus Setup</AssemblyTitle>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\Theseus.ico</ApplicationIcon>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Any processor, so that on 32-bit Windows it can open and say that Theseus needs 64-bit. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TheseusPayload)' != ''">
+    <EmbeddedResource Include="$(TheseusPayload)" LogicalName="payload.zip" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>PayloadSha256</_Parameter1>
+      <_Parameter2>$(TheseusPayloadSha256)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

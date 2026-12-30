@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plain checks with no test library, so they also run where nothing can be downloaded. -->
+  <PropertyGroup>
+    <RootNamespace>Theseus.Tests</RootNamespace>
+    <AssemblyName>Theseus.Tests</AssemblyName>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Theseus.Core\Theseus.Core.csproj" />
+    <Compile Include="..\Theseus.Setup\Engine\Payload.cs" Link="Setup\Payload.cs" />
+  </ItemGroup>
+</Project>

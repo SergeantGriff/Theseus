@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Theseus.Core/Theseus.Core.csproj" />
+    <Project Path="src/Theseus.Setup/Theseus.Setup.csproj" />
+    <Project Path="src/Theseus.Tests/Theseus.Tests.csproj" />
+    <Project Path="src/Theseus.UI/Theseus.UI.csproj" />
+  </Folder>
+</Solution>

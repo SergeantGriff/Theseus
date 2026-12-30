@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Theseus.UI</RootNamespace>
+    <AssemblyName>Theseus</AssemblyName>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\Theseus.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Theseus.Core\Theseus.Core.csproj" />
+    <Resource Include="..\..\assets\Theseus.ico" Link="Assets\Theseus.ico" />
+    <Resource Include="..\..\assets\shield.png" Link="Assets\shield.png" />
+    <Resource Include="..\..\assets\fonts\*.otf" Link="Fonts\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
