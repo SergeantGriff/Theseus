@@ -29,6 +29,6 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 3. Push only with `scripts/push.sh`. It searches for anything personal first, and it needs the private word list from the owner's build kit or a new one: the owner's names, and anything else that points to them. That list never goes in this project.
 4. Commit times are in UTC (`TZ=UTC`), under a name and email that aren't the owner's.
 5. `scripts/build.ps1` builds everything on Windows. `scripts/test-stage1.ps1` is the stage 1 test. `.github/workflows/build.yml` runs both on every push.
-6. Without Windows, `Theseus.Core` and `Theseus.Tests` still build and run. If the package site can't be reached, restore with `--source` pointing at an empty folder and `-p:NuGetAudit=false`.
+6. Without Windows, `Theseus.Core` and `Theseus.Tests` still build and run. If the package site can't be reached, run `dotnet restore src/Theseus.Tests --source EMPTY_FOLDER -p:NuGetAudit=false -p:DisableTransitiveFrameworkReferenceDownloads=true`, then `dotnet build src/Theseus.Tests -c Release --no-restore`. Never put that last setting in `Directory.Build.props`: it stops the window from building.
 
 **Needed for stage 2, and not in this project:** the 87 mods for the "same results" test. They're the owner's, so they're only ever tested privately, never here. The fake bad mods have to be written again, because their source was missing from the build kit.
