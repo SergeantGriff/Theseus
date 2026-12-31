@@ -40,6 +40,7 @@ public sealed class FolderWatch(Action changed) : IDisposable
                     };
                     watcher.EnableRaisingEvents = true;
                     _watchers[folder] = watcher;
+                    changed(); // for whatever came in just before the watching started
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
                 {

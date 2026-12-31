@@ -47,6 +47,9 @@ jobs:
       - name: Build
         run: scripts/build.ps1
 
+      - name: Measure
+        run: dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll --measure
+
       - name: Build the harmless fake bad mods
         run: python scripts/build_fakes.py artifacts/fakes
 

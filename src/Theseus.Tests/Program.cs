@@ -15,6 +15,12 @@ if (args is ["--pretend-pc", var folder, var job, var stopAt])
     return CrashTests.Inside(folder, job, stopAt);
 }
 
+if (args is ["--measure"] && OperatingSystem.IsWindows())
+{
+    Measure.Run();
+    return 0;
+}
+
 string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
 
 string root = AppContext.BaseDirectory;

@@ -15,6 +15,8 @@ public sealed class JavaStarts : IDisposable
     private const int Settings = 120, Log = 448;
     private static readonly Guid Programs = new("22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716"); // Microsoft-Windows-Kernel-Process
 
+    public static int Mode = 0x100 | 0x10, FlushEvery = 100, FlushByHand = 0;
+    private Timer? _flush;
     private readonly string _name;
     private readonly Action<int> _started;
     private readonly Action<string> _log;
@@ -79,6 +81,10 @@ public sealed class JavaStarts : IDisposable
         })
         { IsBackground = true, Name = "Theseus, new programs", Priority = ThreadPriority.AboveNormal };
         _thread.Start();
+        if (FlushByHand > 0)
+        {
+            _flush = new Timer(_ => { IntPtr s = MakeSettings(); _ = ControlTraceW(_session, null, s, 3); Marshal.FreeHGlobal(s); }, null, FlushByHand, FlushByHand);
+        }
     }
 
     /// <summary>False when Windows stopped reporting. Then it has to be started again.</summary>
@@ -121,8 +127,8 @@ public sealed class JavaStarts : IDisposable
         Marshal.WriteInt32(settings, 48, 16); // small buffers of 16 KB: only a few programs start each second
         Marshal.WriteInt32(settings, 52, 4);
         Marshal.WriteInt32(settings, 56, 16);
-        Marshal.WriteInt32(settings, 64, 0x100 | 0x10); // as it happens, and the next number is in thousandths of a second
-        Marshal.WriteInt32(settings, 68, 100);
+        Marshal.WriteInt32(settings, 64, Mode); // as it happens, and the next number is in thousandths of a second
+        Marshal.WriteInt32(settings, 68, FlushEvery);
         Marshal.WriteInt32(settings, 116, Settings);
         return settings;
     }
@@ -178,6 +184,7 @@ public sealed class JavaStarts : IDisposable
     public void Dispose()
     {
         _ended = true;
+        _flush?.Dispose();
         End(_session);
         _ = CloseTrace(_reading);
         _thread.Join(TimeSpan.FromSeconds(5));

@@ -308,6 +308,12 @@ public sealed partial class ModKeeper : IDisposable
                 return;
             }
 
+            if (!known)
+            {
+                file.Refresh(); // the folder's own list can be a little behind while a file is being written
+                (size, changed) = (file.Length, file.LastWriteTimeUtc.Ticks);
+            }
+
             if (file.LinkTarget is null ? size == 0 : !inMods)
             {
                 Files.Remove(path);
