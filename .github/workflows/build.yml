@@ -57,6 +57,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
 
       - name: The mod checker's own tests
+        if: success() || failure()
         run: |
           Set-Location borrowed/mod-checker
           $out = & ..\..\artifacts\node\node.exe --test --test-reporter=tap (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
@@ -67,6 +68,7 @@ jobs:
           if ($code -or $pass -ne 367) { Write-Host '::error::The mod checker did not pass all 367 of its own tests'; exit 1 }
 
       - name: Install, open and remove Theseus
+        if: success() || failure()
         run: scripts/test-stage1.ps1
 
       - name: Attack the installed Theseus

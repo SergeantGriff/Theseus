@@ -97,6 +97,12 @@ internal static class WindowsIntegration
         {
             Registry.LocalMachine.DeleteSubKeyTree($@"SYSTEM\CurrentControlSet\Control\SafeBoot\{kind}\Theseus", false);
         }
+
+        // Windows goes on collecting events for a program that was ended the hard way.
+        foreach (string watch in new[] { "Theseus", "Theseus-Guard" })
+        {
+            Native.StopEventWatch(watch);
+        }
     }
 
     /// <summary>Quarantine, records and logs. Only the service may change them, so an administrator first has to take them back.</summary>

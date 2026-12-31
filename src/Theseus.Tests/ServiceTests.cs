@@ -39,6 +39,38 @@ internal static class ServiceTests
         await Messages();
         Files(work);
         Rights();
+        WhileOff(work);
+    }
+
+    private static void WhileOff(string work)
+    {
+        Checks.Section("Which mods changed while Theseus was off");
+        using var pc = new TestPc(work);
+        foreach (string name in new[] { "same", "changed", "gone", "same size" })
+        {
+            pc.Put(name + ".jar", "mod " + name);
+        }
+
+        pc.Run();
+        pc.VirusTotalCode = 503; // so this one is still held when Theseus goes off
+        pc.Put("held.jar", "mod held");
+        pc.Run(3);
+        bool ready = pc.InMods.Contains("held.jar.disabled") && pc.InMods.Length == 5;
+        pc.Start();
+        Checks.That("a restart by itself changes nothing", ready && pc.Keeper.WhatChanged() is { Count: 0 }, pc.State);
+        pc.Keeper.Dispose();
+        pc.Put("changed.jar", "mod changed and a virus");
+        var date = File.GetLastWriteTimeUtc(Path.Combine(pc.Mods, "same size.jar"));
+        pc.Put("same size.jar", "MOD SAME SIZE");
+        File.SetLastWriteTimeUtc(Path.Combine(pc.Mods, "same size.jar"), date);
+        pc.Put("new.jar", "mod new");
+        File.Delete(Path.Combine(pc.Mods, "gone.jar"));
+        pc.VirusTotalCode = 200;
+        pc.Start();
+        pc.Clock.Now += TimeSpan.FromMinutes(6);
+        pc.Run(); // it works right away, and is only asked afterwards
+        var changed = pc.Keeper.WhatChanged();
+        Checks.That("mods that came, went or changed are named, and not the one that Theseus released itself", changed is not null && changed.SequenceEqual(["changed.jar", "gone.jar", "new.jar", "same size.jar"]) && pc.InMods.Contains("held.jar"), string.Join(", ", changed ?? []) + " " + pc.State);
     }
 
     private static void Lowering()

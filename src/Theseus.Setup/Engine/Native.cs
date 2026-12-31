@@ -87,6 +87,23 @@ internal static class Native
     [DllImport("kernel32.dll")]
     public static extern IntPtr LocalFree(IntPtr memory);
 
+    // ---- event watches
+
+    public static void StopEventWatch(string name)
+    {
+        const int size = 120 + 2048;
+        IntPtr settings = Marshal.AllocHGlobal(size);
+        Marshal.Copy(new byte[size], 0, settings, size);
+        Marshal.WriteInt32(settings, 0, size);
+        Marshal.WriteInt32(settings, 44, 0x00020000);
+        Marshal.WriteInt32(settings, 116, 120);
+        ControlTraceW(0, name, settings, 1);
+        Marshal.FreeHGlobal(settings);
+    }
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint ControlTraceW(ulong watch, string name, IntPtr settings, uint what);
+
     // ---- rights that an administrator has, but that Windows keeps switched off
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]

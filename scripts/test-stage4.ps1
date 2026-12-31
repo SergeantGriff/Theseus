@@ -84,8 +84,16 @@ $null = New-Item $mods -ItemType Directory -Force
 Copy-Item "$fakes\clean.jar" "$mods\here-before.jar"
 [Diagnostics.Process]::LeaveDebugMode()   # PowerShell gives itself the right to touch every program. The first attacks don't have it.
 
+# Malware could prepare a folder for its records, which it would still own afterwards.
+$null = New-Item "$data\logs" -ItemType Directory -Force
+Set-Content "$data\settings.txt" 'planted'
+& icacls.exe $data /setowner '*S-1-5-32-545' /q | Out-Null
+
 # ---- 1. It runs
 Check 'it installs' ((Invoke-Quiet $setup '/quiet') -eq 0)
+$planted = @(Get-Item "$data.old-*")
+Check 'a folder that was planted for its records is set aside, and never used' ($planted.Count -eq 1 -and (Get-Content "$($planted[0])\settings.txt" -Raw) -match 'planted' -and (Get-Acl $data).Owner -match 'SYSTEM$')
+$planted | Remove-Item -Recurse -Force
 Check 'the service, the guard helper and the tray program run' (Wait-For 30 { (Test-Running) -and (Get-Tray) })
 $settings = (Read-Shared "$data\settings.txt") -split "`n", 2 | Select-Object -Last 1 | ConvertFrom-Json
 Check "it found Minecraft's mods folder and Downloads of the user at the PC" ($settings.ModsFolders -contains $mods -and $settings.DownloadFolders -contains "$env:USERPROFILE\Downloads") "$($settings.ModsFolders); $($settings.DownloadFolders)"
@@ -210,6 +218,11 @@ Check "when something ends its watch for Minecraft's start, it starts watching a
 Check 'and the user hears it' (Wait-Notice Changed $at 10 'sees that Minecraft starts')
 
 # ---- 8. Cutting it off from the internet
+$js = "const s=require('net').connect(443,'1.1.1.1');s.on('connect',()=>{console.log('open');process.exit()});s.on('error',e=>{console.log(e.code);process.exit()})"
+Copy-Item "$installDir\opener\Theseus.Node.exe" "$work\other.exe"
+$inside = & "$installDir\opener\Theseus.Node.exe" -e $js
+$outside = & "$work\other.exe" -e $js
+Check 'the installed program that opens mods has no internet, and the same program somewhere else does' ($inside -eq 'EACCES' -and $outside -eq 'open') "$inside, $outside"
 $at = [datetime]::UtcNow
 $null = New-NetFirewallRule -DisplayName 'Evil outbound rule' -Direction Outbound -Action Block -Program "$installDir\Theseus.Service.exe"
 $news = Wait-Notice InternetCutOff $at 90 'Evil outbound rule'
@@ -243,9 +256,9 @@ Start-Sleep -Seconds 6
 Check 'before that, it leaves Theseus off' ((Get-Id TheseusGuard) -gt 0 -and (Get-Id Theseus) -eq 0)
 Set-Date (Get-Date).AddMinutes(11) | Out-Null
 $back = Wait-For 20 { (Get-Id Theseus) -gt 0 }
-$news = Wait-Notice TurnedOff $at 40
+$news = Wait-For 40 { $n = Get-Notice TurnedOff; if ($n -and $n.When -ne $told) { $n } }
 Set-Date (Get-Date).AddMinutes(-11) | Out-Null
-Check '10 minutes later the guard helper starts Theseus, and the user hears it was off' ($back -and $news -and $news.When -ne $told) "$((Get-Notice TurnedOff) | ConvertTo-Json -Compress)"
+Check '10 minutes later the guard helper starts Theseus, and the user hears it was off' ($back -and $news) "$((Get-Notice TurnedOff) | ConvertTo-Json -Compress)"
 
 # ---- 11. Its real work, now as a Windows service. The VirusTotal key comes in a later stage, so VirusTotal is switched off here.
 function Set-Off([string[]]$Changes) {

@@ -33,6 +33,8 @@ public sealed partial class ModKeeper : IDisposable
 
     private readonly Lock _gate = new();
     private readonly SealedTable<Memory> _memory;
+    private readonly List<(string Path, string Sha256)> _filesAtStart;
+    private readonly List<string> _foldersAtStart;
     private readonly HeldMods _held;
     private readonly Quarantine _quarantine;
     private readonly IModReader _reader;
@@ -75,6 +77,8 @@ public sealed partial class ModKeeper : IDisposable
         }
 
         _held = new HeldMods(held, log);
+        _filesAtStart = EveryFile();
+        _foldersAtStart = [.. _memory.Data.KnownFolders];
         _quarantine = new Quarantine(Path.Combine(dataFolder, "quarantine"), key, log);
         EmptyWorkFolder();
         Recover();
@@ -162,8 +166,8 @@ public sealed partial class ModKeeper : IDisposable
     }
 
     /// <summary>
-    /// Theseus was off for a moment. Reads every mod again and returns the names of the ones that are new or different since
-    /// then. Null when the user isn't logged in.
+    /// Theseus was off for a moment. Reads every mod again and returns the names of the ones that came, went or changed while it
+    /// was off. Null when the user isn't logged in.
     /// </summary>
     public IReadOnlyList<string>? WhatChanged()
     {
@@ -176,20 +180,27 @@ public sealed partial class ModKeeper : IDisposable
 
             Recover();
             var settings = _settings();
-            var before = Files.ToDictionary(f => f.Key, f => f.Value.Sha256, StringComparer.OrdinalIgnoreCase);
-            bool known = settings.ModsFolders.Any(f => _memory.Data.KnownFolders.Contains(f, StringComparer.OrdinalIgnoreCase));
             foreach (string folder in settings.ModsFolders)
             {
                 Look(settings, folder, readAll: true);
             }
 
-            var changed = Files.Where(f => settings.ModsFolders.Any(m => IsIn(f.Key, m)) && before.GetValueOrDefault(f.Key) != f.Value.Sha256).Select(f => Path.GetFileName(f.Key))
-                .Concat(before.Keys.Where(b => settings.ModsFolders.Any(m => IsIn(b, m)) && !Files.ContainsKey(b)).Select(b => Path.GetFileName(b)!)).ToList();
+            // Theseus itself may already have held or released some of them since it started. Those have the same content.
+            var known = settings.ModsFolders.Where(f => _foldersAtStart.Contains(f, StringComparer.OrdinalIgnoreCase)).ToList();
+            var before = InFolders(_filesAtStart, known);
+            var now = InFolders(EveryFile(), known);
             Act(settings);
             SaveIfChanged();
-            return known ? changed : [];
+            return [.. before.Keys.Union(now.Keys, StringComparer.OrdinalIgnoreCase).Where(n => !(before.GetValueOrDefault(n) ?? []).SetEquals(now.GetValueOrDefault(n) ?? [])).Select(n => Path.GetFileName(n)).Order(StringComparer.OrdinalIgnoreCase)];
         }
     }
+
+    // The content under each name, whether it's held or not.
+    private static Dictionary<string, HashSet<string>> InFolders(List<(string Path, string Sha256)> files, List<string> folders) => files.Where(f => folders.Exists(m => IsIn(f.Path, m)))
+        .GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.Select(f => f.Sha256).ToHashSet(), StringComparer.OrdinalIgnoreCase);
+
+    private List<(string Path, string Sha256)> EveryFile() =>
+        [.. Files.Where(f => f.Value.Sha256.Length > 0).Select(f => (_held.Of(f.Key)?.Original ?? f.Key, f.Value.Sha256)), .. _held.All.Select(h => (h.Original, h.Sha256))];
 
     /// <summary>Puts Theseus's saved lists back when something else changed them. True when that was needed.</summary>
     public bool RepairLists()

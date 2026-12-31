@@ -151,7 +151,7 @@ public sealed class PipeServer : IDisposable
                 pipe?.Dispose();
                 break;
             }
-            catch (UnauthorizedAccessException) when (!open)
+            catch (Exception ex) when (!open && ex is UnauthorizedAccessException or IOException)
             {
                 pipe?.Dispose();
                 Unmask();

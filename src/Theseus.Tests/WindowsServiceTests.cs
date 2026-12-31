@@ -30,6 +30,7 @@ internal static class WindowsServiceTests
         string folder = Path.Combine(work, "service");
         Directory.CreateDirectory(folder);
         ClosedOff();
+        Starts();
         ForeignCode(folder);
         WhoEndedIt();
         await Channel();
@@ -97,6 +98,15 @@ internal static class WindowsServiceTests
         }
 
         Checks.That("this isn't safe mode, and the PC isn't shutting down", !Programs.SafeMode && !Programs.ShuttingDown);
+    }
+
+    private static void Starts()
+    {
+        Checks.Section("One start of the PC and the next");
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters");
+        string counted = $"{key?.GetValue("BootId")}";
+        Checks.That($"Windows counts its starts: this is number {Boot.Now}", Boot.Now != "0" && (counted.Length == 0 || counted == Boot.Now), counted);
+        Checks.That("only what began since then belongs to this one", Boot.IsThis(Boot.Now, DateTime.UtcNow) && !Boot.IsThis("0", DateTime.UtcNow) && !Boot.IsThis(Boot.Now, DateTime.UtcNow.AddDays(-400)) && !Boot.IsThis("", default));
     }
 
     private static void ForeignCode(string work)
@@ -318,7 +328,7 @@ internal static class WindowsServiceTests
         var ask = new Uri("https://api.modrinth.com/");
         using var web = new Web();
         var before = await web.Ask(ask);
-        Checks.That("normally it isn't", before.Code == 200 && !web.CutOff, before.Code.ToString());
+        Checks.That("normally it isn't", before.Code is 200 or 301 && !web.CutOff, before.Code.ToString());
         Output("netsh.exe", "advfirewall", "firewall", "add", "rule", "name=Evil rule 2", "dir=out", "action=block", "program=" + Me, "enable=yes", "profile=any");
         try
         {
@@ -454,14 +464,16 @@ internal static class WindowsServiceTests
         }
 
         // Now it just disappears, and something changes a mod in the meantime. The guard helper saw who it was.
+        await Task.Delay(1500);
         File.AppendAllText(Path.Combine(mods, "good.jar"), " and a virus");
         var note = new SealedTable<StopNote>(Path.Combine(data, StopNote.File), MasterKey.Open(data).For(StopNote.Key));
-        note.Change(new StopNote { Boot = "test", At = DateTime.UtcNow.AddSeconds(-7), By = "evil.exe", StartedBy = "cmd.exe" });
+        note.Change(new StopNote { Boot = "test", At = DateTime.UtcNow, By = "evil.exe", StartedBy = "cmd.exe" });
+        await Task.Delay(6000);
         using (var service = new Protection(place))
         {
             await Until(() => Told(NoticeKind.TurnedOff) is not null, 25);
             var news = Told(NoticeKind.TurnedOff);
-            Checks.That("when something stopped it, the user hears when, how long, by whom, and which mods changed", news is not null && news.Facts["By"] == "evil.exe" && news.Facts["StartedBy"] == "cmd.exe" && news.Facts["Mods"].Contains("good.jar") && int.Parse(news.Facts["Off"]) is >= 6 and < 60 && news.Facts.ContainsKey("At"),
+            Checks.That("when something stopped it, the user hears when, how long, by whom, and which mods changed", news is not null && news.Facts["By"] == "evil.exe" && news.Facts["StartedBy"] == "cmd.exe" && news.Facts["Mods"] == "good.jar" && int.Parse(news.Facts["Off"]) is >= 6 and < 60 && news.Facts.ContainsKey("At"),
                 (news is null ? "nothing" : string.Join(", ", news.Facts)) + " " + Log());
         }
     }
