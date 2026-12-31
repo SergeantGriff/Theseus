@@ -16,6 +16,13 @@ public sealed partial class ModKeeper
     public void UseAnyway(string sha256) => Choose(sha256, (mod, settings) =>
     {
         Trust(mod, settings);
+        _memory.Save();
+        foreach (var waiting in _quarantine.All.Where(q => q.Sha256 == sha256 && q.Stage == QuarantineStage.Proved).ToList())
+        {
+            _quarantine.CallOff(waiting); // still in use, so it was going to be secured when Minecraft closes
+        }
+
+        Settled(sha256);
         foreach (var held in _held.All.Where(h => h.Sha256 == sha256))
         {
             held.KeptOut = false;
@@ -105,7 +112,7 @@ public sealed partial class ModKeeper
             _memory.Save(); // before the file is back, or it would be caught again
             try
             {
-                string to = _quarantine.Restore(locked);
+                string to = _quarantine.CallOff(locked) ? locked.From : _quarantine.Restore(locked);
                 if (settings.ModsFolders.Concat(settings.DownloadFolders).Any(f => IsIn(to, f)))
                 {
                     Remember(to, locked.Sha256);
@@ -189,6 +196,11 @@ public sealed partial class ModKeeper
     /// <summary>The scanned mods folder that belongs to a game folder, or null when Theseus doesn't scan it.</summary>
     public string? ModsFolderOf(string gameFolder)
     {
+        if (gameFolder.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return _settings().ModsFolders.FirstOrDefault(f => HeldMods.Same(Path.TrimEndingDirectorySeparator(f), Path.Combine(gameFolder, "mods"))); // never opens a network folder just because a program names it
+        }
+
         string mods = ModFile.RealFolder(Path.Combine(gameFolder, "mods"));
         return _settings().ModsFolders.FirstOrDefault(f => HeldMods.Same(ModFile.RealFolder(f), mods));
     }

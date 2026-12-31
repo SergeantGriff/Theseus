@@ -45,6 +45,7 @@ internal static class WindowsGameTests
     public static void Run(string work)
     {
         InUse(work);
+        DownloadNotes(work);
         Elsewhere(work);
         RealGame(work);
     }
@@ -68,6 +69,36 @@ internal static class WindowsGameTests
             Checks.That("a restart in the meantime changes nothing", File.Exists(path) && pc.InQuarantine is [{ Stage: QuarantineStage.Proved }], pc.State);
         }
 
+        using (var kept = new TestPc(work))
+        {
+            string content = "a mod to keep", keep = kept.Put("keep.jar", content);
+            kept.Run();
+            kept.Keeper.MayStart(kept.Mods);
+            using (new FileStream(keep, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                kept.Engines[TestPc.Sha(content)] = 9;
+                kept.Keeper.FullScan();
+                kept.Run();
+                bool waiting = kept.InQuarantine is [{ Stage: QuarantineStage.Proved }];
+                kept.Keeper.UseAnyway(TestPc.Sha(content));
+                Checks.That("the user can still say no to that, and keep the mod", waiting && kept.InQuarantine.Length == 0 && kept.LockedCopies.Length == 0 && kept.Notices.Length == 0, kept.State);
+            }
+
+            kept.Keeper.GameClosed();
+            kept.Run();
+            Checks.That("then it stays when Minecraft closes", kept.Has(content, "keep.jar"), kept.State);
+
+            using (new FileStream(kept.Put("locked.jar", "locked"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                kept.Run(3);
+                Checks.That("a file that nobody may open yet is left alone", kept.InMods.Contains("locked.jar") && kept.Notices.Length == 0, kept.State);
+            }
+
+            kept.Clock.Now += TimeSpan.FromMinutes(6);
+            kept.Run();
+            Checks.That("and scanned later", kept.InMods.Contains("locked.jar") && kept.Keeper.Show((m, _, _) => m.Mods.ContainsKey(TestPc.Sha("locked"))), kept.State);
+        }
+
         pc.Keeper.GameClosed();
         pc.Run(2);
         Checks.That("when Minecraft closes, it's secured", !File.Exists(path) && pc.InQuarantine is [{ Stage: QuarantineStage.Kept }] && pc.Notices is [{ WhenMinecraftCloses: false }] && pc.Told.Count(t => t.Kind == NoticeKind.DangerousRan) == 2, pc.State);
@@ -76,6 +107,35 @@ internal static class WindowsGameTests
         File.SetAttributes(path, FileAttributes.ReadOnly);
         pc.Run();
         Checks.That("a read-only mod can be held and locked up too", !File.Exists(path) && pc.InMods.Length == 0 && pc.InQuarantine.Length == 2, pc.State);
+    }
+
+    private static void DownloadNotes(string work)
+    {
+        Checks.Section("Where a mod came from");
+        foreach (var (site, kind, stays) in new (string, NoticeKind?, bool)[] { ("cdn.modrinth.com", null, false), ("mods.example.com", NoticeKind.UnfamiliarSite, false), ("modrlnth.com", NoticeKind.FakeSite, true) })
+        {
+            using var pc = new TestPc(work);
+            string path = pc.Put("x.jar", "from " + site);
+            File.WriteAllText(path + ":Zone.Identifier", $"[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://{site}/x.jar\r\n");
+            pc.Run();
+            Checks.That($"{site}: {(kind is null ? "no notice" : kind)}, and it {(stays ? "stays held although every scan passed" : "goes in after its scans")}",
+                pc.InMods.SequenceEqual([stays ? "x.jar.disabled" : "x.jar"]) && pc.Notices.Select(n => (NoticeKind?)n.Kind).FirstOrDefault() == kind, pc.State);
+            if (stays)
+            {
+                pc.Keeper.DeleteMod(pc.Held[0].Sha256);
+                Checks.That("\"Delete the mod\" deletes it", pc.InMods.Length == 0 && pc.Held.Length == 0 && pc.Notices.Length == 0, pc.State);
+            }
+        }
+
+        using (var pc = new TestPc(work))
+        {
+            string path = pc.Put("x.jar", "from a new site");
+            File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://modrlnth.com/x.jar\r\n");
+            pc.Run();
+            pc.Settings = pc.Settings with { Scan = pc.Settings.Scan with { TrustedSites = ["modrlnth.com"] } };
+            pc.Run(3);
+            Checks.That("a site that the user trusts lets its held mods go on", pc.InMods.SequenceEqual(["x.jar"]), pc.State);
+        }
     }
 
     private static void Elsewhere(string work)

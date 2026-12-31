@@ -107,6 +107,11 @@ public static class GameCommand
                 try
                 {
                     var file = new FileInfo(Path.GetFullPath(words[i][1..], folder));
+                    if (file.FullName.StartsWith(@"\\", StringComparison.Ordinal))
+                    {
+                        continue; // not from another computer
+                    }
+
                     all.AddRange(file.Length <= MostArgumentFile ? SplitArgumentFile(File.ReadAllText(file.FullName)) : []);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

@@ -252,6 +252,22 @@ public sealed class Quarantine
         }
     }
 
+    /// <summary>
+    /// The user wants to keep a mod that's still in use, so its original is still in place. Only the locked copy goes. False
+    /// when the original isn't there any more.
+    /// </summary>
+    public bool CallOff(QuarantinedMod mod)
+    {
+        if (mod.Stage != QuarantineStage.Proved || !IsSame(mod.From, mod.Sha256))
+        {
+            return false;
+        }
+
+        Drop(mod);
+        _log($"{mod.Name} stays where it is");
+        return true;
+    }
+
     /// <summary>Deletes a mod for good. The user was asked first, because this can't be undone.</summary>
     public void Delete(QuarantinedMod mod)
     {

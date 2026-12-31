@@ -111,7 +111,8 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
 
             if (Path.Exists(held.Original))
             {
-                if (Sha256IfAny(held.Original) != held.Sha256)
+                using var other = OpenIfSame(held.Original, held.Sha256);
+                if (other is null)
                 {
                     return ReleaseResult.NameTaken;
                 }
@@ -138,7 +139,8 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
     /// </summary>
     public bool RemoveExtraCopy(HeldMod held, string path)
     {
-        if (Sha256IfAny(held.HeldAs) != held.Sha256)
+        using var kept = OpenIfSame(held.HeldAs, held.Sha256);
+        if (kept is null)
         {
             return false;
         }
@@ -181,16 +183,25 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
         }
     }
 
-    private static string? Sha256IfAny(string path)
+    // Stays open while the other copy is deleted, so nothing can change it in between.
+    private static ModFile? OpenIfSame(string path, string sha256)
     {
+        ModFile? file = null;
         try
         {
-            return ModFile.Sha256Of(path);
+            file = ModFile.Open(path, toMove: false);
+            if (file.Sha256() == sha256)
+            {
+                return file;
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return null;
+            // Then nobody can say that it's the same.
         }
+
+        file?.Dispose();
+        return null;
     }
 
     internal static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

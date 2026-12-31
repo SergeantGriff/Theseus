@@ -258,6 +258,13 @@ public sealed partial class ModKeeper
                     _lookNow = _changed = true; // it left, or it changed while it was being read
                 }
 
+                else if (_later.TryGetValue("read " + path, out var tried) && tried.Wait >= TimeSpan.FromSeconds(4) && !CanOpen(path))
+                {
+                    // Tried a few times, and it's the file itself, not a full disk. The user has to choose.
+                    (mod.Record.Read, mod.Record.ReadProblem) = (ReadState.CannotRead, ex.Message);
+                    _changed = true;
+                }
+
                 Later("read " + path);
                 _log($"couldn't copy {record.Name} to scan it: {ex.Message}");
             }
@@ -273,6 +280,7 @@ public sealed partial class ModKeeper
             var to = mod.Record;
             (to.Sha512, to.CurseForgePrint, to.Size) = (record.Sha512, record.CurseForgePrint, record.Size);
             mod.ReadAgain = false;
+            Answered(mod);
             if (isMod != true)
             {
                 _log($"{record.Name} isn't a mod, so it's left alone");
@@ -293,6 +301,19 @@ public sealed partial class ModKeeper
         }
 
         return Task.CompletedTask;
+    }
+
+    private static bool CanOpen(string path)
+    {
+        try
+        {
+            ModFile.Sha256Of(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private async Task AskModrinth(KnownMod mod)
