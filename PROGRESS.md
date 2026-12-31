@@ -6,7 +6,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | --- | --- | --- |
 | 1. Workshop | This project, the borrowed code, and a plain test window | **Passed**, December 31, 2026 (UTC) |
 | 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | **Passed**, December 31, 2026 (UTC) |
-| 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | Being tested on Windows |
+| 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | **Passed**, December 31, 2026 (UTC) |
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | Not started |
 | 5. New abilities | Update check, Mod DNA, rule trial | Not started |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | Not started |
@@ -51,7 +51,39 @@ Tested on the same two Windows computers, with the same results on both: 208 of 
 
 **Still open, on purpose:** the program with Theseus's own rules has no code for going online, but Windows doesn't block it yet. The firewall in stage 4 does that, and the test already prints whether it's reachable. The mod checker's part can't go online now.
 
-**For stage 3:** `Judge.Decide` says what should happen to a mod, and `ModScanner.Scan` takes one file through all three methods. Nothing holds, moves or quarantines a file yet, and nothing watches folders.
+## Stage 3: what was proved
+
+Tested on the same two Windows computers, with the same results on both: 396 of 396 checks, which includes everything from stage 2. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/52957163004)
+
+- **Every simulated crash and power cut ends safely.** Theseus gets killed at each of the 11 named stop points, then at every single step on the way (42 while holding and locking up, 10 while restoring), and 25 times at random. After each one, every good mod is back under its own name and the bad one is fully in Quarantine. With the two tests for damaged memory and the one for a second copy, that's all 13 of the prototype's crash tests and more.
+- **Holding.** A new mod is held 1 to 2 seconds after it comes in, and goes back when it passes. The user's own disabled files, a launcher that puts a mod back, swapped files, files that are still downloading, links, and folders that disappear or lead into Windows are all handled.
+- **Quarantine.** The locked copy is opened again and compared before the original goes. Restore puts back exactly the same file and trusts only that one. A mod that's in use is secured when Minecraft closes.
+- **Blocking and closing.** A real Java program that behaves like Minecraft was started 10 times during a scan, in three ways. It was paused within about 30 ms and stopped every time before it did anything. When a running mod turned out to be bad, the game saved its world and closed. One that doesn't close is forced to.
+- **The owner's 94 mods.** Privately: all of them were held and came back under their own names, unchanged. Making sure that none was changed took 0.2 seconds.
+
+**What failed on the way:**
+
+- Windows reported a new program too late at first, so the pretend Minecraft had already loaded its mods. Seven ways of listening were measured. Now it takes about 20 ms, and costs nothing while nothing starts.
+- A mod that came in just before folder watching started was missed until the next look.
+- A link in the mods folder was never held on Windows, because its size is 0 there.
+- A saved table that was repaired from its copy lost that copy at the next save.
+- If the user chose to keep a mod that was still in use, it would have been taken away anyway when Minecraft closed. Found while rereading the code.
+
+**Not tested:**
+
+- The real Minecraft with a real launcher. That needs an account, so it's for the owner's PC in stage 9.
+- A real power cut. The tests kill the program, and everything is written to the disk before the next step.
+- Normal Windows 10 or 11, as before.
+
+**Still open, on purpose:** closing Minecraft works by clicking its X, and only a program on the user's own desktop can do that. The service in stage 4 isn't on the desktop, so it has to ask the tray program to do it.
+
+**For stage 4:** the service has to do these things.
+
+- Make one `MasterKey`, `ModKeeper`, `FolderWatch`, `GameGuard` and `JavaStarts`, and call `ModKeeper.Run`. `RealTimeTests` and `WindowsGameTests` show how they fit together.
+- Start `JavaStarts` again when `Works` turns false, and call `ModKeeper.LookNow` when the PC wakes up.
+- Touch the user's files with the user's own rights. All of that goes through `ModFile`, `PrivateCopy`, `Quarantine.Restore` and the folder listing in `ModKeeper`.
+- Hand `ModKeeper.NoticeChanged` on to the window. The user's choices are the public methods in `ModKeeper.Choices.cs`.
+- `Use my old version` in the blocking notification needs the saved versions from stage 6.
 
 ## For whoever continues
 
@@ -62,6 +94,6 @@ Tested on the same two Windows computers, with the same results on both: 208 of 
 5. `scripts/build.ps1` builds everything on Windows. `scripts/test-stage1.ps1` is the stage 1 test. `.github/workflows/build.yml` runs both on every push. The test prints its pictures in the log, and `scripts/pictures_from_log.py` turns them back into files.
 6. Without Windows, `Theseus.Core` and `Theseus.Tests` still build and run. If the package site can't be reached, run `dotnet restore src/Theseus.Tests --source EMPTY_FOLDER -p:NuGetAudit=false -p:DisableTransitiveFrameworkReferenceDownloads=true`, then `dotnet build src/Theseus.Tests -c Release --no-restore`. Never put that last setting in `Directory.Build.props`: it stops the window from building.
 
-7. `scripts/build_fakes.py` builds the harmless fake bad mods. `Theseus.Tests --mods FOLDER` compares a private folder of real mods with the tested version, and never prints their names.
+7. `scripts/build_fakes.py` builds the harmless fake bad mods. `Theseus.Tests --mods FOLDER` compares a private folder of real mods with the tested version, and `--hold FOLDER` holds and releases copies of them. Neither prints their names.
 
 **Not in this project:** the owner's own mods. Stages 5 and 6 need them again. Ask the owner first, copy them from the PC read-only, and add their file names to the private word list.
