@@ -134,8 +134,8 @@ public sealed class Quarantine
 
         mod.Stage = QuarantineStage.Proved;
         _table.Save();
-        StopPoint.Pass("q-proved");
         file.Dispose();
+        StopPoint.Pass("q-proved");
         RemoveOriginal(mod);
         return mod;
     }

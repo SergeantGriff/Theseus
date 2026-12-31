@@ -308,14 +308,15 @@ public sealed partial class ModKeeper : IDisposable
                 return;
             }
 
+            if (file.LinkTarget is null ? size == 0 : !inMods)
+            {
+                Files.Remove(path);
+                return; // nothing is in it yet, or it's a link in Downloads, where nothing loads it
+            }
+
             if (!known && !first && !hurry && !Settled(path, size, changed))
             {
                 return;
-            }
-
-            if (!inMods && file.LinkTarget is not null)
-            {
-                return; // nothing loads it from here
             }
 
             string sha256 = !inMods && file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !NamesAPack(path) ? "" : ModFile.Sha256Of(path);
@@ -370,7 +371,7 @@ public sealed partial class ModKeeper : IDisposable
         {
             _settling[path] = (size, changed, Now);
         }
-        else if (size > 0 && Now - was.Since >= SettleTime)
+        else if (Now - was.Since >= SettleTime)
         {
             _settling.Remove(path);
             return true;

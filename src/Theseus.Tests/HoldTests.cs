@@ -229,6 +229,9 @@ internal static class HoldTests
 
             pc.Run();
             Checks.That("when it's finished, it's scanned once and goes in", Only(pc, "slow.jar") && pc.Reader.Reads == 1, pc.State);
+            pc.Put("empty.jar", "");
+            pc.Run(3);
+            Checks.That("an empty file is ignored, and doesn't keep Minecraft from starting", pc.InMods.Contains("empty.jar") && pc.Keeper.MayStart(pc.Mods).Allowed, pc.State);
         }
 
         using (var pc = new TestPc(work))
@@ -247,9 +250,13 @@ internal static class HoldTests
             if (canLink)
             {
                 pc.Run();
-                Checks.That("a link to another file is held, not followed", Only(pc, "link.jar.disabled") && pc.Notices is [{ Kind: NoticeKind.CannotScan }] && pc.Reader.Reads == 0, pc.State);
+                bool held = Checks.That("a link to another file is held, not followed", Only(pc, "link.jar.disabled") && pc.Notices is [{ Kind: NoticeKind.CannotScan }] && pc.Reader.Reads == 0, pc.State);
                 Checks.That("the file it points to isn't touched", File.ReadAllText(target) == Bad);
-                pc.Keeper.DeleteMod(pc.Held[0].Sha256);
+                if (held)
+                {
+                    pc.Keeper.DeleteMod(pc.Held[0].Sha256);
+                }
+
                 Checks.That("\"Delete\" removes the link, not what it points to", pc.InMods.Length == 0 && File.ReadAllText(target) == Bad, pc.State);
             }
         }
