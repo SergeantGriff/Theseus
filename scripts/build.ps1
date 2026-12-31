@@ -15,6 +15,14 @@ dotnet build Theseus.slnx -c Release
 # The program, with its own copy of .NET so nothing else has to be installed.
 dotnet publish src/Theseus.UI/Theseus.UI.csproj -c Release -r win-x64 --self-contained true -o $files
 
+# The part that opens mods: Theseus's own rules, the mod checker exactly as its author made it, and a private copy of Node.
+# It shares the window's copy of .NET, the way Rempart's programs do.
+dotnet publish src/Theseus.Opener/Theseus.Opener.csproj -c Release -r win-x64 --self-contained true -o $files
+$opener = Join-Path $files 'opener'
+Copy-Item borrowed/mod-checker/minecraft-mod-malware-checker.html $opener
+& (Join-Path $PSScriptRoot 'get-node.ps1') (Join-Path $root 'artifacts\node')
+Copy-Item artifacts/node/node.exe $opener
+
 # The small copy of the installer that uninstalls Theseus.
 Copy-Item artifacts/bin/Theseus.Setup/release/Theseus.Setup.exe $files
 
@@ -22,6 +30,7 @@ Copy-Item artifacts/bin/Theseus.Setup/release/Theseus.Setup.exe $files
 Copy-Item LICENSE, CREDITS.md $files
 Copy-Item licenses (Join-Path $files 'licenses') -Recurse
 $dotnet = Split-Path -Parent (Get-Command dotnet).Source
+Copy-Item artifacts/node/LICENSE (Join-Path $files 'licenses\node.txt')
 Copy-Item (Join-Path $dotnet 'LICENSE.txt') (Join-Path $files 'licenses\dotnet.txt')
 Copy-Item (Join-Path $dotnet 'ThirdPartyNotices.txt') (Join-Path $files 'licenses\dotnet-third-party.txt')
 

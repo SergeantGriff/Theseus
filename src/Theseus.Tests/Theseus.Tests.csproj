@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Theseus.Core\Theseus.Core.csproj" />
+    <ProjectReference Include="..\Theseus.Opener\Theseus.Opener.csproj" />
     <Compile Include="..\Theseus.Setup\Engine\Payload.cs" Link="Setup\Payload.cs" />
   </ItemGroup>
 </Project>

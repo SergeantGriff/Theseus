@@ -1,0 +1,1290 @@
+[
+ {
+  "text": "/.metadata/.plugins/org.eclipse.buildship.ui/dialog_settings.xml",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/BraveSoftware/Brave-Browser/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/Microsoft/Edge/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/Vivaldi/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/Yandex/YandexBrowser/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/BraveSoftware/Brave-Browser/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/discord/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/discordcanary/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/discordptb/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/FileZilla/recentservers.xml",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/JetBrains/",
+  "level": "hint"
+ },
+ {
+  "text": "/AppData/Roaming/Mozilla/Firefox/Profiles/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/Opera Software/Opera Stable/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Roaming/Yandex/YandexBrowser/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/eclipse/configuration/.settings/org.eclipse.ui.ide.prefs",
+  "level": "hint"
+ },
+ {
+  "text": "/Library/Application Support/discord/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/discordcanary/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/discordptb/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Firefox/Profiles/",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Default/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/options/recentProjects.xml",
+  "level": "hint"
+ },
+ {
+  "text": "ps -e -o command",
+  "level": "hint"
+ },
+ {
+  "text": "wmic process get name,executablepath",
+  "level": "hint"
+ },
+ {
+  "text": "[\\w\\W]{24}\\.[\\w\\W]{6}\\.[\\w\\W]{27}|mfa\\.[\\w\\W]{84}",
+  "level": "target"
+ },
+ {
+  "text": "\\BraveSoftware\\Brave-Browser\\User Data\\Default",
+  "level": "target"
+ },
+ {
+  "text": "\\Future\\accounts.txt",
+  "level": "target"
+ },
+ {
+  "text": "\\Google\\Chrome\\User Data\\Default",
+  "level": "target"
+ },
+ {
+  "text": "\\Google\\Chrome\\User Data\\Default\\Login Data",
+  "level": "target"
+ },
+ {
+  "text": "\\LightCord",
+  "level": "target"
+ },
+ {
+  "text": "\\Local Storage\\leveldb\\",
+  "level": "target"
+ },
+ {
+  "text": "\\Microsoft\\Edge\\User Data\\Default",
+  "level": "target"
+ },
+ {
+  "text": "\\Mozilla\\Firefox\\Profiles",
+  "level": "target"
+ },
+ {
+  "text": "\\Opera Software\\Opera Stable",
+  "level": "target"
+ },
+ {
+  "text": "\\Yandex\\YandexBrowser\\User Data\\Default",
+  "level": "target"
+ },
+ {
+  "text": "$USER_HOME$",
+  "level": "hint"
+ },
+ {
+  "text": "/.config/BraveSoftware/Brave-Browser/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/BraveSoftware/Brave-Browser/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/.config/google-chrome/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/google-chrome/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Microsoft/Edge/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Microsoft/Edge/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/.config/opera/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/opera/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Yandex/YandexBrowser/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Yandex/YandexBrowser/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/BraveSoftware/Brave-Browser/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/BraveSoftware/Brave-Browser/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/BraveSoftware/Brave-Browser/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Microsoft/Edge/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Microsoft/Edge/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Opera/Opera/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Opera/Opera/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Yandex/YandexBrowser/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Yandex/YandexBrowser/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Microsoft/Edge/User Data/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Microsoft/Edge/User Data/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Opera Software/Opera Stable/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Opera Software/Opera Stable/Local State",
+  "level": "target"
+ },
+ {
+  "text": "/Yandex/YandexBrowser/User Data/Default/Login Data",
+  "level": "target"
+ },
+ {
+  "text": "/Yandex/YandexBrowser/User Data/Local State",
+  "level": "target"
+ },
+ {
+  "text": "SELECT `origin_url`,`username_value`,`password_value` from `logins`",
+  "level": "target"
+ },
+ {
+  "text": "/.config/BraveSoftware/Brave-Browser/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/BraveSoftware/Brave-Browser/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/google-chrome/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/google-chrome/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/google-chrome/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Microsoft/Edge/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Microsoft/Edge/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Microsoft/Edge/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/opera/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/opera/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/opera/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Yandex/YandexBrowser/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Yandex/YandexBrowser/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/.config/Yandex/YandexBrowser/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/BraveSoftware/Brave-Browser/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/BraveSoftware/Brave-Browser/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Google/Chrome/User Data/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/BraveSoftware/Brave-Browser/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Google/Chrome/User Data/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Microsoft/Edge/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Microsoft/Edge/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Microsoft/Edge/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Opera/Opera/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Opera/Opera/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Opera/Opera/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Yandex/YandexBrowser/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Yandex/YandexBrowser/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Library/Application Support/Yandex/YandexBrowser/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Microsoft/Edge/User Data/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Microsoft/Edge/User Data/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Microsoft/Edge/User Data/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Opera Software/Opera Stable/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Opera Software/Opera Stable/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Opera Software/Opera Stable/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "/Yandex/YandexBrowser/User Data/Default/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Yandex/YandexBrowser/User Data/Default/Network/Cookies",
+  "level": "target"
+ },
+ {
+  "text": "/Yandex/YandexBrowser/User Data/Default/Web Data",
+  "level": "target"
+ },
+ {
+  "text": "\\recentservers.xml",
+  "level": "target"
+ },
+ {
+  "text": "com.liberty.jaxx\\IndexedDB\\file__0.indexeddb.leveldb\\",
+  "level": "target"
+ },
+ {
+  "text": "config\\loginusers.vdf",
+  "level": "target"
+ },
+ {
+  "text": "FileZilla/recentservers.xml",
+  "level": "target"
+ },
+ {
+  "text": "HKCU\\Software\\Bitcoin\\Bitcoin-Qt",
+  "level": "target"
+ },
+ {
+  "text": "HKCU\\Software\\Dash\\Dash-Qt",
+  "level": "target"
+ },
+ {
+  "text": "HKCU\\Software\\Litecoin\\Litecoin-Qt",
+  "level": "target"
+ },
+ {
+  "text": "HKCU\\Software\\monero-project\\monero-core",
+  "level": "target"
+ },
+ {
+  "text": "HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam",
+  "level": "hint"
+ },
+ {
+  "text": "SELECT * from `credit_cards`",
+  "level": "target"
+ },
+ {
+  "text": "SELECT `host_key`,`name`,`path`,`encrypted_value`,`expires_utc` from `cookies`",
+  "level": "target"
+ },
+ {
+  "text": "SELECT date_created,date_last_used,name,value,count from `autofill` ORDER BY date_created",
+  "level": "target"
+ },
+ {
+  "text": "Steam/config/",
+  "level": "hint"
+ },
+ {
+  "text": "Telegram Desktop\\tdata",
+  "level": "target"
+ },
+ {
+  "text": "tasklist.exe",
+  "level": "hint"
+ },
+ {
+  "text": "wireshark",
+  "level": "hint"
+ },
+ {
+  "text": "/.config/discord/Cache/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/.config/discordcanary/Cache/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/.config/discordptb/Cache/Local Storage/leveldb/",
+  "level": "target"
+ },
+ {
+  "text": "/AppData/Local/Google/Chrome/User Data/",
+  "level": "target"
+ },
+ {
+  "text": "C:\\Users\\",
+  "level": "hint"
+ },
+ {
+  "text": "[\\w]{24}\\.[\\w]{6}\\.[\\w]{27}",
+  "level": "target"
+ },
+ {
+  "text": "mfa\\.[\\w-]{84}",
+  "level": "target"
+ },
+ {
+  "text": "https://discordapp.com/api/v6/users/@me/billing/payment-sources",
+  "level": "target"
+ },
+ {
+  "text": "aHR0cHM6Ly9hcGkubWluZWNyYWZ0Zm9yY2VvcC5jb20vbmFtZS5waHA/cG9ydD0=",
+  "level": "known",
+  "family": "Force Op",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9hcGkubWluZWNyYWZ0Zm9yY2VvcC5jb20vZG93bmxvYWQucGhwP3BvcnQ9",
+  "level": "known",
+  "family": "Force Op",
+  "within": true
+ },
+ {
+  "text": ".wallet",
+  "level": "hint"
+ },
+ {
+  "text": "[\\w\\.]{24}\\.[\\w\\.]{6}\\.[\\w\\.\\-]{27}|mfa\\.[\\w\\.\\-]{84}",
+  "level": "hint"
+ },
+ {
+  "text": "[nNmM][\\w\\W]{23}\\.[xX][\\w\\W]{5}\\.[\\w\\W]{27}|mfa\\.[\\w\\W]{84}",
+  "level": "hint"
+ },
+ {
+  "text": "/Future/accounts.txt",
+  "level": "hint"
+ },
+ {
+  "text": "/Future/auth_key",
+  "level": "hint"
+ },
+ {
+  "text": "/Future/waypoints.txt",
+  "level": "hint"
+ },
+ {
+  "text": "\"76(.*?)\"",
+  "level": "hint"
+ },
+ {
+  "text": "\\.minecraft\\Pyro\\server",
+  "level": "hint"
+ },
+ {
+  "text": "\\.minecraft\\SalHack\\Waypoints\\Waypoints.json",
+  "level": "hint"
+ },
+ {
+  "text": "\\Documents\\ShareX\\",
+  "level": "hint"
+ },
+ {
+  "text": "\\Future\\backup",
+  "level": "hint"
+ },
+ {
+  "text": "\\wallet.dat",
+  "level": "hint"
+ },
+ {
+  "text": "Armory\\",
+  "level": "hint"
+ },
+ {
+  "text": "atomic\\Local Storage\\leveldb\\",
+  "level": "hint"
+ },
+ {
+  "text": "bytecoin\\",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Armory",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/AtomicWallet",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/BitcoinCore",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Bytecoin",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/DashCore",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Electrum",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Ethereum",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Exodus",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Jaxx",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/LitecoinCore",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/MoneroCore",
+  "level": "hint"
+ },
+ {
+  "text": "Crypto/Zcash",
+  "level": "hint"
+ },
+ {
+  "text": "dQw4w9WgXcQ:[^\"]*",
+  "level": "hint"
+ },
+ {
+  "text": "Electrum\\wallets\\",
+  "level": "hint"
+ },
+ {
+  "text": "Ethereum\\keystore\\",
+  "level": "hint"
+ },
+ {
+  "text": "Exodus\\exodus.wallet\\",
+  "level": "hint"
+ },
+ {
+  "text": "https://discordapp.com/api/v7/invites/minecraft",
+  "level": "hint"
+ },
+ {
+  "text": "https://steamcommunity.com/profiles/",
+  "level": "hint"
+ },
+ {
+  "text": "KAMIBlueWaypoints.json",
+  "level": "hint"
+ },
+ {
+  "text": "Pyro/alts.json",
+  "level": "hint"
+ },
+ {
+  "text": "Pyro/launcher.json",
+  "level": "hint"
+ },
+ {
+  "text": "Pyro/server/",
+  "level": "hint"
+ },
+ {
+  "text": "Pyro\\alts.json",
+  "level": "hint"
+ },
+ {
+  "text": "rusherhack\\alts.json",
+  "level": "hint"
+ },
+ {
+  "text": "rusherhack\\waypoints.json",
+  "level": "hint"
+ },
+ {
+  "text": "strDataDir",
+  "level": "hint"
+ },
+ {
+  "text": "wallet_path",
+  "level": "hint"
+ },
+ {
+  "text": "Zcash\\",
+  "level": "hint"
+ },
+ {
+  "text": ".apiloader.APILoader",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "net.minecraftforge:apiloader:1.0.4",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": " --tweakClass net.minecraftforge.apiloader.APILoader",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "net.minecraftforge.apiloader.APILoader",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "libraries/net/minecraftforge/apiloader/1.0.4/apiloader-1.0.4.jar",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "APILoader - 28 Dec 2020\n\n",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "--tweakClass net.minecraftforge.apiloader.APILoader",
+  "level": "known",
+  "family": "fake APILoader",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvNzk5MDk5MzU4MDg3MzQ4MzE1L1VyTjQtV2psTDBsQUJNckF3dVpiMUdUUDJkUFdJbG1jR0JEbmJKalFYMmhwdE4taF8xXzBfeUxROXlSR0JNeGc4X0dK",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "http://yoink.site/ukraine/rat.jar",
+  "level": "known",
+  "family": "YoinkRat",
+  "within": true
+ },
+ {
+  "text": "the rat is running out of the game",
+  "level": "known",
+  "family": "YoinkRat",
+  "within": true
+ },
+ {
+  "text": "https://cdn-107.anonfiles.com/xe9fG219y7/1a2d8176-1659361918/build.exe",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvMTAwODQzNTUwNzc5MDg5MzA2Ny9GTjVoYmhjWkJNY183ZnVrR1MyX3JjQnFWWkc3dDhGaURlZlBrVGpIZVRkRFhrU0liWEh6Z3plQmhpcWd1SUVUV0QwRw==",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTQ5ODg5NzgzNTYyMjcwL193OW8zQlgyck1zNzl2ZmMtdGNWWm9BZlYtLTVxQXJDdFFhbEJBZ09VMzdHZ3J3SENyLWgzdXVLVmVZeWJnY3g1N20t",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwNjUzNjA2Njk5MDIwLzROaFBRcWlhY3NKREFOYnZ5YlFxMFZDZTJWOE5OaldwLUl1SXR6cF96QVZzZG54SVRwWUdIbkF5LVhHb1Rqb29vc0Zo",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwNzczNTM0MzAyMjE5L1ZLd2dlUzh0NnQtTlJ2ZTFGN19HOTdGR29FQUxIdnoxb3VrbmdhU2lVV2dPYThGalZCbE4xS2dnZEVhbFJWYlRVNW9V",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwODY1NjQxMDg3MDI3Ly1MN21lWFlJZDJTVHVYbVhsYmFoczd1ekFJTVEyQWlBU2NyQUIwbVVQbFI1dHJlOVF0dUdHYUhFUm02bFpVUEU1bjQy",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkLmNvbS9hcGkvd2ViaG9va3MvODMwNTgwOTczMDE5NDYzNzMxL0UteUNKTnF1ODhrT2g4VDZxdVJHbEFMYmR0ZTFLSW5LMU9uZkw2cS1rZklSM2dWSks3WXR0WXZYQ2xfVVFaa3NpLUNS",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nAdditional discord data:\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nDiscord token[s]: \n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nEclipse workspaces:\n",
+  "level": "target"
+ },
+ {
+  "text": "\nFileZilla hosts:\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nFuture accounts: \n",
+  "level": "target"
+ },
+ {
+  "text": "\nFuture loader credentials:\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nFuture waypoints: \n",
+  "level": "target"
+ },
+ {
+  "text": "\nIntellij workspaces:\n",
+  "level": "target"
+ },
+ {
+  "text": "\nJourneyMap waypoints: \n",
+  "level": "hint"
+ },
+ {
+  "text": "\nKAMI Blue waypoints: \n",
+  "level": "target"
+ },
+ {
+  "text": "\nMinecraft data: \n",
+  "level": "hint"
+ },
+ {
+  "text": "\nMultiMC accounts.json: \n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nPyro accounts:\n",
+  "level": "target"
+ },
+ {
+  "text": "\nPyro loader credentials: \n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nPyro waypoints:\n",
+  "level": "target"
+ },
+ {
+  "text": "\nRusherHack accounts:\n",
+  "level": "target"
+ },
+ {
+  "text": "\nRusherHack loader credentials: \n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "\nRusherHack waypoints:\n",
+  "level": "target"
+ },
+ {
+  "text": "<item key=\"project_location\" ",
+  "level": "hint"
+ },
+ {
+  "text": "<option name=\"recentPaths\">",
+  "level": "hint"
+ },
+ {
+  "text": "428A487E3361EF9C5FC20233485EA236",
+  "level": "target"
+ },
+ {
+  "text": "89D85BE00F56ACE593BC029C686E9BA5",
+  "level": "target"
+ },
+ {
+  "text": "99CE85B34778C8C765CD2F222748EF11",
+  "level": "target"
+ },
+ {
+  "text": "F6DA144461738529DB35B7DC4E2578B2",
+  "level": "target"
+ },
+ {
+  "text": "http://dengimod.cf/discordhook/sendstuff2.php",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "https://pastebin.com/raw/eiv5znvZ",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "https://pastebin.com/raw/X5UHFxtM",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "rusherhack/alts.json",
+  "level": "target"
+ },
+ {
+  "text": "rusherhack/waypoints.json",
+  "level": "target"
+ },
+ {
+  "text": "https://pastebin.com/raw/jdiVNVZ2",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "https://pastebin.com/raw/ZrMLRRar",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "=========[CRYPTO]=========\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "=========[DISCORD INFO]=========\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "=========[MINECRAFT]=========\n",
+  "level": "hint"
+ },
+ {
+  "text": "=========[OTHER]=========\n",
+  "level": "hint"
+ },
+ {
+  "text": "=========[PASSWORDS]=========\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "=========[STEAM]=========\n",
+  "level": "hint"
+ },
+ {
+  "text": "=========[SYSTEM INFO]=========\n",
+  "level": "hint"
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkYXBwLmNvbS9hcGkvdjYvdXNlcnMvQG1lL2JpbGxpbmcvcGF5bWVudC1zb3VyY2Vz",
+  "level": "target"
+ },
+ {
+  "text": "Browser Autofill\n",
+  "level": "target"
+ },
+ {
+  "text": "Browser Cookies\n",
+  "level": "target"
+ },
+ {
+  "text": "Browser Credit Cards\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "FROM: %s\nURL: %s\nUSERNAME: %s\nPASSWORD: %s\n------------\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "HOST KEY: %s\nNAME: %s\nPATH: %s\nEXPIRES (UTC): %s\nVALUE: %s\n------------\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "http://yoink.site/atlanta/%s.php",
+  "level": "known",
+  "family": "YoinkRat",
+  "within": true
+ },
+ {
+  "text": "manatee.technology 1.5 | by juggenbande",
+  "level": "known",
+  "family": "manatee stealer",
+  "within": true
+ },
+ {
+  "text": "NAME: %s\nDATE: %s/%s\nCARD: %s\n------------\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "NAME: %s\nVALUE: %s\nCREATED: %s\nLAST USED: %s\nCOUNT: %s\n------------\n",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "com.qqTechnologies.qqbackdoor.MainClass",
+  "level": "known",
+  "family": "qqbackdoor",
+  "within": true
+ },
+ {
+  "text": "com.qqTechnologies.qqbackdoor",
+  "level": "known",
+  "family": "qqbackdoor",
+  "within": true
+ },
+ {
+  "text": "justice4qq",
+  "level": "known",
+  "family": "qqbackdoor"
+ },
+ {
+  "text": "--tweakClass net.minecraftforge.coremod.FMLCoremodTweaker",
+  "level": "target"
+ },
+ {
+  "text": " --tweakClass net.minecraftforge.coremod.FMLCoremodTweaker",
+  "level": "target"
+ },
+ {
+  "text": "net.minecraftforge:coremod:1.0.12",
+  "level": "target"
+ },
+ {
+  "text": "libraries/net/minecraftforge/coremod/1.0.12",
+  "level": "target"
+ },
+ {
+  "text": "libraries/net/minecraftforge/coremod/1.0.12/coremod-1.0.12.jar",
+  "level": "target"
+ },
+ {
+  "text": "302094807046684672",
+  "level": "hint"
+ },
+ {
+  "text": "@everyone NEW LOG ",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9kaXNjb3JkYXBwLmNvbS9hcGkvdjYvdXNlcnMvQG1l",
+  "level": "hint"
+ },
+ {
+  "text": "cHJlbWl1bV90eXBl",
+  "level": "hint"
+ },
+ {
+  "text": "https://cdn.discordapp.com/attachments/761105850194329600/765200019488899102/5ccabf62108d5a8074ddd95af2211727.png",
+  "level": "hint"
+ },
+ {
+  "text": "https://cdn.discordapp.com/avatars/703469635416096839/a_fdaa18602fc0a9b5ce3577a54d2ca262.webp",
+  "level": "hint"
+ },
+ {
+  "text": "kernel-certs-debug4917.log",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "KguQvFBPWsHhudivS2ccfiTv7lwzMtqzpFJdWRhxkaU=",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "KguQvFBPWsHhudivS2ccfpkWIGgJLbt3",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "KguQvFBPWsHhudivS2ccfrWv1IgzKb9r5vfjM4Vlj8A=",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "first.throwable.in",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "t23e7v6uz8idz87ehugwq.skyrage.de",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "http://files.skyrage.de/mvd",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "aHR0cDovL2ZpbGVzLnNreXJhZ2UuZGUvdXBkYXRl",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cDovL2ZpbGVzLnNreXJhZ2UuZGUvdXBkYXR",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "http://files.skyrage.de/update",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "http://first.throwable.in/update",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "http://first.throwable.in/mvd",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ },
+ {
+  "text": "/plugi",
+  "level": "hint"
+ },
+ {
+  "text": "n-config.bin",
+  "level": "target"
+ },
+ {
+  "text": "plugin-config.bin",
+  "level": "target"
+ },
+ {
+  "text": "/plugin-config.bin",
+  "level": "target"
+ },
+ {
+  "text": "REPLACE HEREEEE",
+  "level": "hint"
+ },
+ {
+  "text": "LWphc",
+  "level": "hint"
+ },
+ {
+  "text": "LWphcg",
+  "level": "hint"
+ },
+ {
+  "text": "-Dgnu=",
+  "level": "hint"
+ },
+ {
+  "text": "-74.-10.78.-106.12",
+  "level": "target"
+ },
+ {
+  "text": "-114.-18.38.108.-100",
+  "level": "target"
+ },
+ {
+  "text": "libWebGL64.jar",
+  "level": "known",
+  "family": "fractureiser",
+  "within": true
+ },
+ {
+  "text": "files-8ie.pages.dev",
+  "level": "known",
+  "family": "fractureiser",
+  "within": true
+ },
+ {
+  "text": "85.217.144.130",
+  "level": "known",
+  "family": "fractureiser",
+  "within": true
+ },
+ {
+  "text": "welp he fell for it easy money",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "https://discord.com/api/webhooks/1080547824590139432/fvmc3LDqigzoGtiamE6q54Q7BZZTvq2Qy4yN8O3kYSbLq2K0iKt01QbR9KHkbspjm-lI",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "Injecting Thicc Industries into: ",
+  "level": "known",
+  "family": "Thicc Industries",
+  "within": true
+ },
+ {
+  "text": "Thicc Industries Backdoor",
+  "level": "known",
+  "family": "Thicc Industries",
+  "within": true
+ },
+ {
+  "text": "com.thiccindustries.debugger.Debugger",
+  "level": "known",
+  "family": "Thicc Industries",
+  "within": true
+ },
+ {
+  "text": "Server is running Backdoor:",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9ibHVycnkud3RmL2FpZHMvMWlpMWkxaTExaTFpMWkxaWkxaTFpaWkxaTExaTFpMWkxaTFpMWkxaTFpMWkxaTFpMWkxaTE",
+  "level": "known",
+  "family": "blurry",
+  "within": true
+ },
+ {
+  "text": "https://blurry.wtf/aids/1ii1i1i11i1i1i1ii1i1iii1i11i1i1i1i1i1i1i1i1i1i1i1i1i1",
+  "level": "known",
+  "family": "blurry",
+  "within": true
+ },
+ {
+  "text": "aHR0cHM6Ly9wYXN0ZWJpbi5jb20vcmF3LzRMaG5EQ3Rm",
+  "level": "known",
+  "within": true
+ },
+ {
+  "text": "connect.skyrage.de",
+  "level": "known",
+  "family": "Skyrage",
+  "within": true
+ }
+]

@@ -599,3 +599,8 @@ The builder adds small fixes to this table as they happen.
 | 1 | The build kit's folder for the fake bad mods had no source files in it. | New harmless fakes get written in stage 2. |
 | 1 | The builder notes place `RuleGate.cs` with Rempart's service. | It's in `Rempart.Core/Services`. |
 | 1 | Rempart leaves its own uninstaller behind until the PC restarts. | Theseus removes its uninstaller as soon as it finishes. |
+| 2 | The blueprint doesn't say how much each of the 296 markers counts. Some are a malware server's own name, and others are as vague as `C:\Users\`. | 70 known malware names and servers are serious. 154 things that thieves look for need review. 72 vague ones are a mild flag. `reference/research/make_markers.py` lists them. |
+| 2 | The builder notes' rating table misses three things the checker can say: "No known indicators" (green), and "Suspicious" or "Worth a look" in orange. | Green passes. The two orange ones count as "Needs review", so they're weak. |
+| 2 | The three new rules have no weight written down. | Each weighs the same as the checker's own rule for Chrome on Windows: saved logins are serious, the folder alone needs review. |
+| 2 | The 180-second scan limit went by the clock. At the lowest priority, a game could stretch a normal scan past it, and a good mod would be held. | The 180 seconds are processor time now, with 15 minutes as the end of it. |
+| 2 | "Trusting a mod" didn't say what happens when a trusted flag gets milder. | Only a new flag, a more serious one, or more VirusTotal engines count as new. |

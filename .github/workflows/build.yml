@@ -47,15 +47,19 @@ jobs:
       - name: Build
         run: scripts/build.ps1
 
+      - name: Build the harmless fake bad mods
+        run: python scripts/build_fakes.py artifacts/fakes
+
+      # The scanner runs here exactly as it does once installed: in the locked box, with Theseus's own Node.
       - name: Tests
         run: |
-          dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll
+          dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll --program artifacts/package/files --fakes artifacts/fakes
           if ($LASTEXITCODE) { exit 1 }
 
       - name: The mod checker's own tests
         run: |
           Set-Location borrowed/mod-checker
-          $out = node --test (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
+          $out = & ..\..\artifacts\node\node.exe --test (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
           $code = $LASTEXITCODE
           $out | Select-String '^(not ok|# (tests|pass|fail) )' | ForEach-Object { $_.Line }
           $pass = [int](($out | Select-String '^# pass (\d+)').Matches.Groups[1].Value)

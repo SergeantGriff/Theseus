@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The mod opener. It reads one mod and says what it saw, and that's all it can do: it runs with almost no rights and
+    has no code for going online, starting programs or saving files. The service never opens a mod itself.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Theseus.Opener</RootNamespace>
+    <AssemblyName>Theseus.Opener</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <ApplicationIcon>..\..\assets\Theseus.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data\markers.json" LogicalName="markers.json" />
+    <EmbeddedResource Include="Data\libraries.json" LogicalName="libraries.json" />
+    <None Include="host.cjs" Link="opener\host.cjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Theseus.Tests" />
+  </ItemGroup>
+</Project>

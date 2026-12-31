@@ -1,83 +1,61 @@
-using System.IO.Compression;
-using System.Security.Cryptography;
-using Theseus.Core;
-using Theseus.Setup.Engine;
+using Theseus.Core.Opening;
+using Theseus.Tests;
 
-int passed = 0, failed = 0;
-void Check(string what, bool ok)
+// Theseus.Tests [--program FOLDER] [--node FILE] [--fakes FOLDER] [--mods FOLDER]
+//   With nothing, only the quick tests. --program is a built Theseus, so its opener and locked box are tested too.
+//   --fakes adds the fake bad mods, --mods compares a private folder of real mods with the tested version.
+if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
 {
-    Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {what}");
-    if (ok) passed++; else failed++;
+    return BoxTests.Inside(what, where);
 }
 
-bool Refused(Action action)
+string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
+
+string root = AppContext.BaseDirectory;
+while (!File.Exists(Path.Combine(root, "Theseus.slnx")))
 {
-    try
-    {
-        action();
-        return false;
-    }
-    catch (InvalidDataException)
-    {
-        return true;
-    }
+    root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("Run this from inside the project.");
 }
 
-string work = Directory.CreateTempSubdirectory("theseus-tests-").FullName;
+string checker = Path.Combine(root, "borrowed", "mod-checker", "minecraft-mod-malware-checker.html");
+string oldHost = Path.Combine(root, "reference", "prototype", "host", "host.cjs");
+string work = Path.Combine(root, "artifacts", "work-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(work);
 try
 {
-    Check("the version is a real one", Version.TryParse(Product.Version, out var v) && v > new Version(0, 0));
+    InstallerTests.Run();
+    JudgeTests.Run(checker);
+    string online = Path.Combine(work, "online");
+    Directory.CreateDirectory(online);
+    await OnlineTests.Run(online);
+    Directory.Delete(online, true);
+    ScannerTests.Rules();
 
-    // ---- the package inside the installer
-    var files = new Dictionary<string, byte[]> { ["Theseus.exe"] = new byte[70000], ["sub/deep/data.txt"] = "hello"u8.ToArray(), ["empty.txt"] = [] };
-    new Random(1).NextBytes(files["Theseus.exe"]);
-    string Zip(string name, IEnumerable<KeyValuePair<string, byte[]>> content)
+    if (Option("--program") is { } program)
     {
-        string path = Path.Combine(work, name);
-        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
-        foreach (var (entry, bytes) in content)
+        var files = OpenerFiles.In(program);
+        if (!OperatingSystem.IsWindows())
         {
-            using var to = zip.CreateEntry(entry).Open();
-            to.Write(bytes);
+            // Away from Windows the opener is started through dotnet, without the locked box.
+            files = files with { Opener = Environment.ProcessPath!, OpenerStart = [Path.Combine(program, "Theseus.Opener.dll")], Checker = checker, Node = Option("--node")! };
         }
 
-        return path;
-    }
+        IBox box = OperatingSystem.IsWindows() ? new WindowsBox() : new PlainBox();
+        if (OperatingSystem.IsWindows())
+        {
+            BoxTests.Run(work, files);
+        }
 
-    string Sha(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
+        if (Option("--fakes") is { } fakes)
+        {
+            await ScannerTests.Fakes(fakes, box, files, oldHost, work);
+        }
 
-    string good = Zip("good.zip", files);
-    Check("a good package is accepted", Payload.FromFile(good, Sha(good)).Verify());
-    Check("a package with no built-in fingerprint is refused", !Payload.FromFile(good, "").Verify());
-
-    byte[] raw = File.ReadAllBytes(good);
-    int missed = 0;
-    for (int i = 0; i < 40; i++)
-    {
-        byte[] bad = (byte[])raw.Clone();
-        bad[i * (raw.Length - 1) / 39] ^= 1;
-        string path = Path.Combine(work, "bad.zip");
-        File.WriteAllBytes(path, bad);
-        missed += Payload.FromFile(path, Sha(good)).Verify() ? 1 : 0;
-    }
-
-    Check("one changed bit is noticed, wherever it is (40 places)", missed == 0);
-
-    string target = Path.Combine(work, "installed");
-    long size = Payload.FromFile(good, Sha(good)).ExtractTo(target);
-    Check("every file is copied exactly, and nothing extra",
-        size == files.Values.Sum(b => (long)b.Length)
-        && Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length == files.Count
-        && files.All(f => File.ReadAllBytes(Path.Combine(target, f.Key)).SequenceEqual(f.Value)));
-
-    string[] escapes = ["../evil.txt", "..\\evil.txt", "a/../../evil.txt", "/evil.txt", "\\evil.txt", "C:\\evil.txt", "C:evil.txt", "a.txt:hidden", "a/.."];
-    foreach (string name in escapes)
-    {
-        string to = Path.Combine(work, "escape", "Theseus");
-        string zip = Zip(Guid.NewGuid() + ".zip", new Dictionary<string, byte[]> { ["first.txt"] = [1], [name] = [1] });
-        bool refused = Refused(() => Payload.FromFile(zip, Sha(zip)).ExtractTo(to));
-        Check($"a file named {name} can't leave the Theseus folder, and stops the copy before it starts",
-            refused && !Directory.Exists(Path.Combine(work, "escape")));
+        if (Option("--mods") is { } mods)
+        {
+            Checks.Section("Real mods, next to the tested version");
+            await ScannerTests.Compare([.. Directory.GetFiles(mods, "*.jar").Order(StringComparer.Ordinal)], ScannerTests.Scanner(box, files, work, 200, out _), box, files, oldHost, showNames: false);
+        }
     }
 }
 finally
@@ -85,5 +63,15 @@ finally
     Directory.Delete(work, true);
 }
 
-Console.WriteLine($"{passed} passed, {failed} failed");
-return failed == 0 ? 0 : 1;
+Console.WriteLine($"\n{Checks.Passed} passed, {Checks.Failures.Count} failed");
+if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") is not null)
+{
+    foreach (string failure in Checks.Failures)
+    {
+        Console.WriteLine($"::error title=Test failed::{failure.ReplaceLineEndings(" ")}");
+    }
+
+    Console.WriteLine($"::notice title=Tests::{Checks.Passed} of {Checks.Passed + Checks.Failures.Count} passed");
+}
+
+return Checks.Failures.Count == 0 ? 0 : 1;
