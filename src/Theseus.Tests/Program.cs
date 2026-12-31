@@ -1,9 +1,10 @@
 using Theseus.Core.Opening;
 using Theseus.Tests;
 
-// Theseus.Tests [--program FOLDER] [--node FILE] [--fakes FOLDER] [--mods FOLDER] [--live]
+// Theseus.Tests [--program FOLDER] [--node FILE] [--fakes FOLDER] [--mods FOLDER] [--hold FOLDER] [--live]
 //   With nothing, only the quick tests. --program is a built Theseus, so its opener and locked box are tested too.
 //   --fakes adds the fake bad mods, --mods compares a private folder of real mods with the tested version.
+//   --hold holds and releases copies of a private folder of real mods, and never prints their names.
 //   --live asks the real websites a few questions, without a key.
 if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
 {
@@ -47,6 +48,11 @@ try
     CrashTests.Run(holding);
     GameTests.Run(holding);
     await RealTimeTests.Run(holding);
+    if (Option("--hold") is { } real)
+    {
+        RealTimeTests.RealMods(holding, real);
+    }
+
     Directory.Delete(holding, true);
 
     if (Option("--program") is { } program)

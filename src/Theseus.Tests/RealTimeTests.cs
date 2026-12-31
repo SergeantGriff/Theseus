@@ -68,6 +68,33 @@ internal static class RealTimeTests
         });
     }
 
+    /// <summary>Real mods, with their real names and sizes, go through holding and back. The scan itself is a pretend one.</summary>
+    public static void RealMods(string work, string folder)
+    {
+        Checks.Section("Holding real mods");
+        var before = Directory.GetFiles(folder, "*.jar").ToDictionary(f => Path.GetFileName(f)!, ModFile.Sha256Of);
+        using var pc = new TestPc(work);
+        pc.Settings = pc.Settings with { Scan = pc.Settings.Scan with { UseVirusTotal = false } };
+        foreach (string mod in Directory.GetFiles(folder, "*.jar"))
+        {
+            File.Copy(mod, Path.Combine(pc.Mods, Path.GetFileName(mod)));
+            File.SetAttributes(Path.Combine(pc.Mods, Path.GetFileName(mod)), FileAttributes.Normal);
+        }
+
+        pc.VirusTotalCode = 503;
+        pc.ModrinthCode = 503;
+        pc.Run(4);
+        Checks.That($"all {before.Count} are held", pc.Held.Length == before.Count && pc.InMods.All(f => f.EndsWith(".disabled", StringComparison.Ordinal)), pc.Held.Length.ToString());
+        pc.ModrinthCode = 200;
+        pc.Clock.Now += TimeSpan.FromMinutes(6);
+        pc.Run((before.Count * 2) + 10);
+        int same = before.Count(b => File.Exists(Path.Combine(pc.Mods, b.Key)) && ModFile.Sha256Of(Path.Combine(pc.Mods, b.Key)) == b.Value);
+        Checks.That($"{same} of {before.Count} came back under their own names, unchanged", same == before.Count && pc.InMods.Length == before.Count, pc.InMods.Length.ToString());
+        var clock = Stopwatch.StartNew();
+        var answer = pc.Keeper.MayStart(pc.Mods);
+        Checks.That($"making sure that none was changed takes {clock.Elapsed.TotalMilliseconds:0} ms when Minecraft starts", answer.Allowed && answer.Loaded.Count == before.Values.Distinct().Count());
+    }
+
     /// <summary>The whole way, with the real mod opener in its locked box and the harmless fakes.</summary>
     public static async Task Fakes(string work, string fakes, ModOpener opener)
     {
