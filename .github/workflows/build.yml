@@ -59,7 +59,7 @@ jobs:
       - name: The mod checker's own tests
         run: |
           Set-Location borrowed/mod-checker
-          $out = & ..\..\artifacts\node\node.exe --test (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
+          $out = & ..\..\artifacts\node\node.exe --test --test-reporter=tap (Get-ChildItem tests/*.test.cjs | ForEach-Object { "tests/$($_.Name)" })
           $code = $LASTEXITCODE
           $out | Select-String '^(not ok|# (tests|pass|fail) )' | ForEach-Object { $_.Line }
           $pass = [int](($out | Select-String '^# pass (\d+)').Matches.Groups[1].Value)
