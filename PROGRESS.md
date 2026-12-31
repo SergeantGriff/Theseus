@@ -37,7 +37,7 @@ Tested on GitHub's Windows computers, Windows Server 2022 (build 20348) and Wind
 Tested on the same two Windows computers, with the same results on both: 208 of 208 checks. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/52941559122)
 
 - **Same results as the tested version.** All 94 of the owner's mods got exactly the same rating: 84 clean, 10 with a weak flag, none dangerous. That test ran privately, not here, because nobody's mods belong in this project. The mod checker author's 152 test mods got the same ratings too.
-- **Every fake bad mod is caught.** 11 of the 17 fakes are dangerous in different ways, including hidden inside other mods and inside modpacks, and all are quarantined. The harmless one passes, the fake library is flagged, and the ones that can't be read are held.
+- **Every fake bad mod is caught.** 12 of the 17 fakes are dangerous in different ways, including hidden inside other mods and inside modpacks, and all are quarantined. The harmless one passes, the fake library is flagged, and the ones that can't be read are held.
 - **How a mod is judged.** Every row of the blueprint's table, all 7 strictness levels, and trust.
 - **The locked box.** What opens a mod has no administrator rights, can't save or change anything, can't start programs, and is stopped when it uses too much memory or time.
 - **The real websites.** VirusTotal, Modrinth and CurseForge were asked without a key, and their answers are understood.
