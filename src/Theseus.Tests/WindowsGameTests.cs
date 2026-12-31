@@ -137,10 +137,18 @@ internal static class WindowsGameTests
 
         using var pc = new TestPc(work);
         var programs = new WindowsPrograms();
-        List<int> seen = [];
+        List<double> late = [];
         var log = (string l) => { lock (pc.Log) { pc.Log.Add(l); } };
         using var guard = new GameGuard(pc.Keeper, programs, () => pc.Settings, pc.Data, MasterKey.Open(pc.Data), log, TimeSpan.FromSeconds(3));
-        using var starts = new JavaStarts("Theseus-Test", id => { lock (seen) { seen.Add(id); } guard.JavaStarted(id); }, log);
+        using var starts = new JavaStarts("Theseus-Test", id =>
+        {
+            guard.JavaStarted(id);
+            using var program = programs.Open(id);
+            lock (late)
+            {
+                late.Add(program is null ? 0 : (DateTime.UtcNow - program.Started).TotalMilliseconds);
+            }
+        }, log);
 
         Process Launch(string how, params string[] more)
         {
@@ -187,7 +195,7 @@ internal static class WindowsGameTests
 
         using (var game = Launch("plain"))
         {
-            bool open = SpinWait.SpinUntil(() => There("window.txt"), 30000);
+            bool open = SpinWait.SpinUntil(() => There("window.txt") && guard.Playing, 30000);
             Checks.That("now the game starts, with every mod", open && File.ReadAllText(Path.Combine(pc.Game, "loaded.txt")).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == tries && guard.Playing, pc.State);
             pc.Engines[TestPc.Sha("new mod 3")] = 9;
             pc.Keeper.FullScan();
@@ -205,7 +213,7 @@ internal static class WindowsGameTests
 
         using (var game = Launch("plain", "--stubborn"))
         {
-            SpinWait.SpinUntil(() => There("window.txt"), 30000);
+            SpinWait.SpinUntil(() => There("window.txt") && guard.Playing, 30000);
             var clock = Stopwatch.StartNew();
             guard.CloseNow().Wait();
             Checks.That($"a game that doesn't close is forced to, after the time it gets ({clock.Elapsed.TotalSeconds:0.0} of 3 seconds)", game.WaitForExit(2000) && clock.Elapsed.TotalSeconds > 2.5 && !There("saved.txt"), pc.State);
@@ -232,6 +240,10 @@ internal static class WindowsGameTests
             next.CloseNow().Wait();
         }
 
-        Checks.That("Windows is still reporting new programs", starts.Works && seen.Count >= tries + 3, seen.Count.ToString());
+        lock (late)
+        {
+            late.Sort();
+            Checks.That($"Windows reported all {late.Count} Java programs, and they were paused within {late[^1]:0} ms (usually {late[late.Count / 2]:0})", starts.Works && late.Count >= tries + 3 && late[late.Count / 2] < 100, string.Join(" ", late.Select(l => l.ToString("0"))));
+        }
     }
 }
