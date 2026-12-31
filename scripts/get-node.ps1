@@ -5,7 +5,7 @@
 param([Parameter(Mandatory)][string]$Folder)
 $ErrorActionPreference = 'Stop'
 $version = 'v26.15.1'
-$known = ''
+$known = 'b1ace379282a421fdd144e7b4b6870bec23daba268f8919e3405b307d7c5500e'
 $site = "https://nodejs.org/dist/$version"
 $null = New-Item $Folder -ItemType Directory -Force
 $exe = Join-Path $Folder 'node.exe'

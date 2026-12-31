@@ -68,8 +68,8 @@ public sealed class WindowsBox : IBox
                 text = output.ToString();
             }
 
-            // Windows ends a program with this code when it goes over the job's processor time.
-            problem ??= code == 0x718 ? "it took too long" : null;
+            // Windows ends a program with one of these codes when it goes over the job's processor time.
+            problem ??= code is 0xC0000044 or 0x718 ? "it took too long" : null;
             return new BoxAnswer(unchecked((int)code), text, problem);
         }
     }

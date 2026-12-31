@@ -185,6 +185,53 @@ internal static class OnlineTests
             $"{print.CurseForge} {print.Size}");
     }
 
+    /// <summary>
+    /// Asks the real websites, without any key. A site that doesn't answer at all is only mentioned, because that says
+    /// nothing about Theseus.
+    /// </summary>
+    public static async Task Live(string work)
+    {
+        Checks.Section("The real websites");
+        using var web = new Web();
+        void Expect(string what, Answer got, Answer want, string note = "")
+        {
+            if (got == Answer.Down)
+            {
+                Console.WriteLine($"NOTE  {what}: no answer today, so this wasn't tested");
+            }
+            else
+            {
+                Checks.That(what, got == want, $"{got} {note}");
+            }
+        }
+
+        var records = new ModRecords(web, () => null);
+        var versions = await web.Ask(new Uri("https://api.modrinth.com/v2/project/fabric-api/version"));
+        var known = New();
+        known.Modrinth = Answer.Down;
+        if (versions.Code == 200)
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(versions.Body);
+            known.Sha512 = json.RootElement[0].GetProperty("files")[0].GetProperty("hashes").GetProperty("sha512").GetString()!;
+            await records.Ask(known);
+        }
+
+        Expect("Modrinth knows an official file of Fabric API", known.Modrinth, Answer.Known, $"{versions.Code}");
+        var stranger = New("fabric-api");
+        stranger.Sha512 = Convert.ToHexStringLower(System.Security.Cryptography.SHA512.HashData(Guid.NewGuid().ToByteArray()));
+        await records.Ask(stranger);
+        Expect("Modrinth has no record of a made-up file, and it's called an imposter", stranger.Modrinth, Answer.NeverSeen);
+        Checks.That("the imposter is recognized", stranger.Modrinth == Answer.Down || stranger.Imposter);
+
+        var vt = new VirusTotal(web, new SealedTable<VirusTotalUse>(Path.Combine(work, "live.txt"), new byte[32]), () => "not-a-real-key");
+        var one = New();
+        await vt.Ask(one);
+        Expect("VirusTotal answers, and refuses a made-up key", one.VirusTotal, Answer.BadKey);
+        var forge = New();
+        await new ModRecords(web, () => "not-a-real-key").Ask(forge);
+        Expect("CurseForge answers, and refuses a made-up key", forge.CurseForge == Answer.None ? Answer.Down : forge.CurseForge, Answer.BadKey);
+    }
+
     // Worked out separately, with a plain MurmurHash2 in Python.
     private const uint ExpectedPrint = 3301337913;
 }

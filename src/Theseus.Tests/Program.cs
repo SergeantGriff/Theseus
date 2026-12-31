@@ -1,9 +1,10 @@
 using Theseus.Core.Opening;
 using Theseus.Tests;
 
-// Theseus.Tests [--program FOLDER] [--node FILE] [--fakes FOLDER] [--mods FOLDER]
+// Theseus.Tests [--program FOLDER] [--node FILE] [--fakes FOLDER] [--mods FOLDER] [--live]
 //   With nothing, only the quick tests. --program is a built Theseus, so its opener and locked box are tested too.
 //   --fakes adds the fake bad mods, --mods compares a private folder of real mods with the tested version.
+//   --live asks the real websites a few questions, without a key.
 if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
 {
     return BoxTests.Inside(what, where);
@@ -28,6 +29,11 @@ try
     string online = Path.Combine(work, "online");
     Directory.CreateDirectory(online);
     await OnlineTests.Run(online);
+    if (args.Contains("--live"))
+    {
+        await OnlineTests.Live(online);
+    }
+
     Directory.Delete(online, true);
     ScannerTests.Rules();
 
