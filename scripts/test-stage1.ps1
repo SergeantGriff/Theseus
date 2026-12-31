@@ -129,7 +129,15 @@ if ($p) {
     $picture = New-Object Drawing.Bitmap ($r.Rt - $r.L), ($r.B - $r.T)
     $g = [Drawing.Graphics]::FromImage($picture)
     $g.CopyFromScreen($r.L, $r.T, 0, 0, $picture.Size)
-    $picture.Save((Join-Path (Resolve-Path $Pictures) 'test-window.png'))
+    $file = Join-Path (Resolve-Path $Pictures) 'test-window.png'
+    $picture.Save($file)
+    if ($env:GITHUB_ACTIONS) {
+        # The picture goes in the log as text, so whoever checks the build can look at it (scripts/pictures_from_log.py).
+        Write-Host '::group::Picture of the window'
+        $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+        for ($i = 0; $i -lt $text.Length; $i += 160) { Write-Host "PICTURE test-window.png $($text.Substring($i, [Math]::Min(160, $text.Length - $i)))" }
+        Write-Host '::endgroup::'
+    }
     $seen = @{}
     for ($x = 0; $x -lt $picture.Width; $x += 3) { for ($y = 0; $y -lt $picture.Height; $y += 3) { $seen[$picture.GetPixel($x, $y).ToArgb() -band 0xFFFFFF]++ } }
     $all = ($seen.Values | Measure-Object -Sum).Sum

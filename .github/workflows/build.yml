@@ -64,12 +64,3 @@ jobs:
 
       - name: Install, open and remove the test window
         run: scripts/test-stage1.ps1
-
-      - name: Keep the picture of the window
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: picture-${{ matrix.os }}
-          path: artifacts/pictures/*.png
-          if-no-files-found: warn
-          retention-days: 14
