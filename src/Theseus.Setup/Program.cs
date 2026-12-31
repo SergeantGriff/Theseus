@@ -39,7 +39,11 @@ internal static class Program
             // The newer installer isn't in the Theseus folder, so Theseus doesn't listen to it. It does to this copy.
             var stopLog = new SetupLog();
             bool stopping = ServiceOps.AskToStop(stopLog);
-            stopLog.Save(logPath);
+            if (logPath is not null)
+            {
+                stopLog.Save(logPath);
+            }
+
             return stopping ? Ok : Failed;
         }
 

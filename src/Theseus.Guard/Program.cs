@@ -139,8 +139,17 @@ internal sealed class GuardService() : WindowsService(Product.Guard)
 
         using var ended = new ProgramWait(service);
         var moved = DateTime.UtcNow;
+        WaitHandle[] news = [_stop, _leave!, ended, _alive!];
+        int Next()
+        {
+            int next = WaitHandle.WaitAny(news, TimeSpan.FromMinutes(FrozenMinutes));
+
+            // The whole PC may have stood still. Then the service gets a moment to say something too.
+            return next == WaitHandle.WaitTimeout ? WaitHandle.WaitAny(news, TimeSpan.FromSeconds(15)) : next;
+        }
+
         int what;
-        while ((what = WaitHandle.WaitAny([_stop, _leave!, ended, _alive!], TimeSpan.FromMinutes(FrozenMinutes))) == 3)
+        while ((what = Next()) == 3)
         {
             moved = DateTime.UtcNow;
             FollowLock();
@@ -220,6 +229,8 @@ internal sealed class GuardService() : WindowsService(Product.Guard)
                 Note(new StopNote { Boot = Boot.Now, At = at ?? began, Abandoned = true });
                 _log!.Write("it was stopped for an update that never came");
                 return true;
+            case { Ended: "shutdown", EndedAt: var at } when DateTime.UtcNow - at > TimeSpan.FromMinutes(2):
+                return true; // the PC was going to shut down, and is still here
             case not null:
                 return false; // the user stopped it, or it's being updated
             default:

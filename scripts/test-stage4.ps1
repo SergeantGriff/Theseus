@@ -73,6 +73,24 @@ public static class Attack {
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint a, bool i, int id);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
     public static bool Can(uint access, int id) { var p = OpenProcess(access, false, id); if (p == IntPtr.Zero) return false; CloseHandle(p); return true; }
+    [DllImport("fwpuclnt.dll", CharSet = CharSet.Unicode)] static extern uint FwpmEngineOpen0(string s, uint k, IntPtr w, IntPtr n, out IntPtr e);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmEngineClose0(IntPtr e);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterCreateEnumHandle0(IntPtr e, IntPtr t, out IntPtr h);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterEnum0(IntPtr e, IntPtr h, uint most, out IntPtr page, out uint count);
+    [DllImport("fwpuclnt.dll")] static extern uint FwpmFilterDeleteById0(IntPtr e, ulong id);
+    static int Rules(bool delete) {
+        IntPtr e, h, page; uint count; var ids = new System.Collections.Generic.List<ulong>();
+        if (FwpmEngineOpen0(null, 10, IntPtr.Zero, IntPtr.Zero, out e) != 0) return -1;
+        FwpmFilterCreateEnumHandle0(e, IntPtr.Zero, out h);
+        do {
+            if (FwpmFilterEnum0(e, h, 500, out page, out count) != 0) break;
+            for (int i = 0; i < count; i++) { var f = Marshal.ReadIntPtr(page, i * 8); var n = Marshal.ReadIntPtr(f, 16); if (n != IntPtr.Zero && Marshal.PtrToStringUni(n) == "Theseus") ids.Add((ulong)Marshal.ReadInt64(f, 176)); }
+        } while (count == 500);
+        if (delete) foreach (var id in ids) FwpmFilterDeleteById0(e, id);
+        FwpmEngineClose0(e); return ids.Count;
+    }
+    public static int DeleteRules() { return Rules(true); }
+    public static int CountRules() { return Rules(false); }
     public static bool Freeze(int id, bool on) { var p = OpenProcess(0x800, false, id); if (p == IntPtr.Zero) return false; int c = on ? NtSuspendProcess(p) : NtResumeProcess(p); CloseHandle(p); return c == 0; }
 }
 '@
@@ -217,7 +235,10 @@ $stopped = $LASTEXITCODE -eq 0
 Check "when something ends its watch for Minecraft's start, it starts watching again" ($stopped -and (Wait-For 20 { & logman.exe query Theseus -ets 2>&1 | Out-Null; $LASTEXITCODE -eq 0 }))
 Check 'and the user hears it' (Wait-Notice Changed $at 10 'sees that Minecraft starts')
 
-# ---- 8. Cutting it off from the internet
+# ---- 8. Its firewall, and cutting it off from the internet
+$at = [datetime]::UtcNow
+$rules = [Attack]::DeleteRules()
+Check "all $rules of its firewall rules are deleted, and they're back" ($rules -eq 30 -and (Wait-Notice Changed $at 15 'Firewall for Theseus') -and [Attack]::CountRules() -eq $rules) "$rules, $([Attack]::CountRules())"
 $js = "const s=require('net').connect(443,'1.1.1.1');s.on('connect',()=>{console.log('open');process.exit()});s.on('error',e=>{console.log(e.code);process.exit()})"
 Copy-Item "$installDir\opener\Theseus.Node.exe" "$work\other.exe"
 $inside = & "$installDir\opener\Theseus.Node.exe" -e $js
@@ -320,7 +341,7 @@ foreach ($p in $second) { $used = ($p.Time - ($first | Where-Object Name -eq $p.
 Check ("doing nothing costs {0:0.00}% of the processor" -f $total) ($second.Count -eq 3 -and $total -lt 0.5)
 
 # ---- 13. The user turned Self-protection off
-$at = [datetime]::UtcNow
+$told = (Get-Notice TurnedOff).When
 Check 'Self-protection is off for the next part' (Set-Off 'SelfProtection=false')
 $null = Wait-For 30 { (& sc.exe query Theseus | Out-String) -match '\(STOPPABLE' }
 & sc.exe stop Theseus | Out-Null
@@ -328,7 +349,7 @@ $worked = $LASTEXITCODE -eq 0
 Check 'then it can be stopped, and the guard helper respects that' ($worked -and (Wait-For 20 { (Get-Id Theseus) -eq 0 }) -and -not (Wait-For 8 { (Get-Id Theseus) -gt 0 }))
 & sc.exe start Theseus | Out-Null
 Start-Sleep -Seconds 8
-Check 'and there is no warning about it afterwards' (-not (Wait-Notice TurnedOff $at 1)) "$((Get-Notice TurnedOff) | ConvertTo-Json -Compress)"
+Check 'and there is no warning about it afterwards' ((Get-Notice TurnedOff).When -eq $told) "$((Get-Notice TurnedOff) | ConvertTo-Json -Compress)"
 Check 'it is on again before it is uninstalled' (Set-Off 'SelfProtection=true')
 Start-Sleep -Seconds 5
 
@@ -341,7 +362,7 @@ if ((Get-ItemProperty $run).Theseus) { $left += 'its line in the startup list' }
 $left += @(Get-Process Theseus, Theseus.* -ErrorAction SilentlyContinue | ForEach-Object Name)
 & logman.exe query Theseus -ets 2>&1 | Out-Null
 if ($LASTEXITCODE -eq 0) { $left += 'its event watch' }
-$left += @(& netsh.exe wfp show filters file=- 2>$null | Select-String '<name>Theseus</name>' | Select-Object -First 1 | ForEach-Object { 'its firewall rules' })
+if ([Attack]::CountRules() -ne 0) { $left += "$([Attack]::CountRules()) firewall rules" }
 Check 'uninstalling leaves nothing behind' ($code -eq 0 -and $left.Count -eq 0) "code $code, left: $($left -join '; ') $(Get-Content "$work\uninstall.log" -Raw -ErrorAction SilentlyContinue)"
 Remove-Item "$env:APPDATA\.minecraft" -Recurse -Force
 

@@ -130,20 +130,15 @@ public sealed class Protection : IDisposable
             Also =
             [
                 ("Settings", _settings.Repair),
-                ("Theseus's records", () => _keeper.RepairLists() | _run.Repair()),
-                ("Firewall for Theseus", () => _settings.Now.Firewall && _firewall.Repair())
+                ("Theseus's records", () => _keeper.RepairLists() | _run.Repair())
             ],
             Changed = SomethingChanged,
             Log = _log.Write
         });
 
-        if (_settings.Now.Firewall)
-        {
-            StartFirewall();
-        }
-
+        Safely("Firewall for Theseus", KeepFirewall);
         ResumeOrStayPaused();
-        ListenForJava();
+        Safely("listening for Minecraft", ListenForJava);
         _settings.Changed += SettingsChanged;
         _pipe = new PipeServer(new PipeRules
         {
@@ -302,6 +297,7 @@ public sealed class Protection : IDisposable
 
             _looks++;
             Safely("listening for Minecraft", ListenForJava);
+            Safely("Firewall for Theseus", KeepFirewall);
             Safely("the internet", LookAtInternet);
             if (_place.Installed)
             {
@@ -316,15 +312,42 @@ public sealed class Protection : IDisposable
         }
     }
 
+    // Tried again at the next look, and written down once.
     private void Safely(string what, Action work)
     {
         try
         {
             work();
+            _troubles.TryRemove(what, out _);
         }
         catch (Exception ex)
         {
-            _log.Write($"a problem with {what}: {ex.Message}");
+            if (_troubles.GetValueOrDefault(what) != ex.Message)
+            {
+                _troubles[what] = ex.Message;
+                _log.Write($"a problem with {what}: {ex.Message}");
+            }
+        }
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _troubles = new();
+
+    private void KeepFirewall()
+    {
+        if (!_settings.Now.Firewall)
+        {
+            return;
+        }
+
+        bool wasOn = _firewall.IsOn;
+        if (_firewall.Repair())
+        {
+            _log.Write("something took a rule of the firewall for Theseus away. They were all put back.");
+            SomethingChanged(["Firewall for Theseus"]);
+        }
+        else if (!wasOn)
+        {
+            _log.Write("Firewall for Theseus is on");
         }
     }
 
@@ -338,17 +361,10 @@ public sealed class Protection : IDisposable
         bool again = _java is not null;
         _java?.Dispose();
         _java = null;
-        try
+        _java = new JavaStarts(_place.Installed ? "Theseus" : "Theseus-" + _place.Channel, id => _games.JavaStarted(id), _log.Write);
+        if (again)
         {
-            _java = new JavaStarts(_place.Installed ? "Theseus" : "Theseus-" + _place.Channel, id => _games.JavaStarted(id), _log.Write);
-            if (again)
-            {
-                SomethingChanged(["How Theseus sees that Minecraft starts"]);
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.Write("Windows doesn't report new programs: " + ex.Message);
+            SomethingChanged(["How Theseus sees that Minecraft starts"]);
         }
     }
 
@@ -475,19 +491,6 @@ public sealed class Protection : IDisposable
 
     // ---- the switches
 
-    private void StartFirewall()
-    {
-        try
-        {
-            _firewall.Start();
-            _log.Write("Firewall for Theseus is on");
-        }
-        catch (Exception ex)
-        {
-            _log.Write(ex.Message);
-        }
-    }
-
     private void SettingsChanged(AppSettings before, AppSettings now)
     {
         _log.Keep = now.KeepLogs;
@@ -496,7 +499,7 @@ public sealed class Protection : IDisposable
         {
             if (now.Firewall)
             {
-                StartFirewall();
+                Safely("Firewall for Theseus", KeepFirewall);
             }
             else
             {

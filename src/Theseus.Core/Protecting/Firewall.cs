@@ -19,7 +19,6 @@ public sealed class Firewall : IDisposable
 {
     private const uint Block = 0x1001, Allow = 0x1002;
     private const int Equal = 0, Byte = 1, Number16 = 2, Number64 = 4, Blob = 12;
-    private const uint NotFound = 0x80320003;
 
     private static readonly Guid
         Out4 = new("c38d57d1-05a7-4c33-904f-7fbceee60e82"), Out6 = new("4a72393b-319f-44bc-84c3-ba54dcb3b6b4"),
@@ -97,12 +96,21 @@ public sealed class Firewall : IDisposable
         }
     }
 
-    /// <summary>Puts the rules back when something took one away. True when that was needed.</summary>
+    /// <summary>
+    /// Puts the rules back when something took one away, and starts when it couldn't start before, because Windows' own part
+    /// for it wasn't ready yet. True when something had taken a rule away.
+    /// </summary>
     public bool Repair()
     {
         lock (_gate)
         {
-            if (!IsOn || _rules.TrueForAll(IsThere))
+            if (!IsOn)
+            {
+                Start();
+                return false;
+            }
+
+            if (_rules.TrueForAll(IsThere))
             {
                 return false;
             }
@@ -121,7 +129,7 @@ public sealed class Firewall : IDisposable
             FwpmFreeMemory0(ref rule);
         }
 
-        return code != NotFound;
+        return code == 0; // anything else means that it's gone, or that Windows started its own part for this again
     }
 
     private void PutRules()

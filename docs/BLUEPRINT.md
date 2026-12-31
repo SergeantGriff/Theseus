@@ -613,3 +613,14 @@ The builder adds small fixes to this table as they happen.
 | 3 | A newer file can come in under the name of a mod that's still held. | The newest one gets the name back. The older one stays disabled. |
 | 3 | Theseus can't have seen whether a mod ran before it was installed, or while it was off. | It compares the mod's date with Minecraft's own log. |
 | 3 | A saved table that was repaired from its copy could lose that copy at the next save. | It's repaired right away. |
+| 4 | There's no notification for "another program changed Theseus, and Theseus put it back". | It shares the wording style of "Theseus was turned off": "Something changed Theseus", with what was changed. The other new one says that damaged settings went back to the defaults. Stage 7 draws them. |
+| 4 | Theseus can only repair a changed program file if it has a good one. | It keeps a spare copy of its own program files with its records. |
+| 4 | A rule about Node could hit the copy of Node that the user installed. | Theseus's own copy is called `Theseus.Node.exe`. |
+| 4 | The background service has full rights, so it couldn't use the user's rights to start the programs that open mods. | They run as Windows' own low account, Local Service, in the same locked box. |
+| 4 | The blueprint doesn't say what happens when Theseus stops for an update and the update never comes. | Windows starts the guard helper again after 10 minutes. It starts Theseus and tells the user. |
+| 4 | A program can also freeze Theseus instead of stopping it. | The service tells the guard helper every 10 seconds that it's still moving. After 2 minutes without that, the guard helper ends it and starts it again. |
+| 4 | A program can cut Theseus off without a firewall rule, with Windows' own list of addresses (the hosts file). | Theseus looks there too. |
+| 4 | "Which other programs can't change" didn't say whether administrators may read the records. | They can read them and not change them. Normal programs can't even read them. |
+| 4 | If the settings file is damaged, an older copy could protect less than the last settings. | Both copies are always the same. When both are damaged, Theseus goes back to the defaults, which protect, and says so. |
+| 4 | A program that keeps changing the same Theseus file would make them fight forever. | Theseus puts a file back 5 times at most until its next start. |
+| 4 | Without a VirusTotal key, new mods stay held, and there's no way to enter one before stage 7. | That's right for the finished program, because the installer asks for the key first. Until then the tests switch VirusTotal off. |
