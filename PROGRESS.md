@@ -7,7 +7,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | 1. Workshop | This project, the borrowed code, and a plain test window | **Passed**, December 31, 2026 (UTC) |
 | 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | **Passed**, December 31, 2026 (UTC) |
 | 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | **Passed**, December 31, 2026 (UTC) |
-| 4. Service and protection | The background service, guard helper, Self-protection, firewall | Not started |
+| 4. Service and protection | The background service, guard helper, Self-protection, firewall | **Passed**, December 31, 2026 (UTC) |
 | 5. New abilities | Update check, Mod DNA, rule trial | Not started |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | Not started |
 | 7. Pages and notifications | Every page, notification, small window and the tray | Not started |
@@ -85,13 +85,59 @@ Tested on the same two Windows computers, with the same results on both: 396 of 
 - Hand `ModKeeper.NoticeChanged` on to the window. The user's choices are the public methods in `ModKeeper.Choices.cs`.
 - `Use my old version` in the blocking notification needs the saved versions from stage 6.
 
+## Stage 4: what was proved
+
+Tested on the same two Windows computers, with the same results on both: 489 of 489 checks, which includes everything from the stages before, 34 of 34 when installing and removing, and 59 of 59 in an attack on the installed program. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53024308190)
+
+The attack test does to Theseus what malware does to security programs, all with administrator rights:
+
+- **Asking Windows to stop, change or delete it.** Windows refuses, for the service and the guard helper. Its files can't be changed, renamed or deleted while it runs, and its records can't be written to.
+- **Ending it by force.** That takes the right to touch every program. The guard helper starts Theseus again in about a second and names the program that did it. With both ended at once, Windows starts both. With the guard helper frozen, Windows starts Theseus. A frozen Theseus is back after 2 minutes. The tray program comes back too.
+- **Changing it.** Its startup entry, the Windows settings of both services, the whole registry entry of a service, traps that start another program in its place, the settings file, its firewall rules, and its program files while it was off: all of it was put back, and the user hears what was changed.
+- **Cutting it off.** A firewall rule against Theseus is reported by its name, and so is a changed hosts file. The warning goes away when it's over. When something ends its watch for Minecraft's start, it watches again.
+- **No false alarms.** A normal stop, an update, a pause, and a restart of Theseus itself never look like an attack.
+
+Also proved:
+
+- **The channel.** Only Theseus's own programs are listened to. A window with another program's code in it can't give orders. Everything in the blueprint's Approval column needs a yes that lasts 10 minutes, and 18 changes to settings were checked one by one.
+- **The firewall.** Only the service goes online, and only encrypted. Nothing connects in. The window, the guard helper and the programs that open mods have no internet, which closes what stage 2 left open. Other programs notice nothing, and the rules are gone when Theseus stops.
+- **The real work, now as a Windows service.** A bad mod in the mods folder and one in Downloads went to Quarantine. A game that started during a scan was stopped before it loaded a mod. A good new mod went in after its scan and still belongs to the user. What opens mods runs as Windows' low account.
+- **What it costs.** All three programs together used less than 0.1% of the processor while idle. The service has about 25 MB of memory of its own.
+- **Uninstalling** right after an attack leaves nothing behind.
+
+**What failed on the way:**
+
+- Settings that were saved only once had no second copy. A damaged file would have reset them.
+- Another program could take the channel's name in a way that Theseus didn't report.
+- Theseus didn't say which mods changed while it was off, because it looked at them before it compared.
+- Windows went on collecting events for a Theseus that was ended by force, also after uninstalling.
+- The first plan for telling one start of the PC from the next could be tricked by deleting a registry entry. Now it's a number that Windows itself counts. Found while rereading the code, like three smaller ones: the firewall never started when Windows' own part for it was late, removing every folder brought the default ones back, and "Start with Windows" did nothing while Self-protection was off.
+
+**Not tested:**
+
+- A real restart of the PC, safe mode and sleep. GitHub's computers can't be restarted during a test. How Theseus tells a restart from an attack was tested piece by piece.
+- Windows' own approval window. On the test computers it never shows, because everything runs as administrator. That the right answer is needed and passed on was tested.
+- Other security programs on the same PC. That's for the owner's PC in stage 9.
+- Normal Windows 10 or 11, as before.
+
+**Still open, on purpose:**
+
+- New mods stay held without a VirusTotal key, and the installer only asks for one in stage 8. Until then the tests switch VirusTotal off in the saved settings.
+- "Adjust by itself" (Performance page) comes with the pages in stage 7. Scans already run at the lowest priority.
+
+**For the next stages:**
+
+- `src/Theseus.Service/Protection.cs` puts everything together. A new ability gets started there, and the window reaches it through `Commands` in `src/Theseus.Core/Talk/Message.cs`. Anything that lowers the protection goes in `Protection.NeedsApproval` or `AppSettings.Lowers`.
+- The user's files are only touched through `UserRights.Run`.
+- Stage 7 draws the notices. What each one says is in `Notice.Facts`.
+
 ## For whoever continues
 
 1. Read `docs/BLUEPRINT.md`, `docs/BUILDER-NOTES.md` and `docs/drawings/` first. The blueprint decides how Theseus behaves, the drawings decide how it looks and what it says.
 2. Small fixes go in the table at the end of the blueprint. Nothing gets added or redesigned.
 3. Push only with `scripts/push.sh`. It searches for anything personal first, and it needs the private word list from the owner's build kit or a new one: the owner's names, and anything else that points to them. That list never goes in this project.
 4. Commit times are in UTC (`TZ=UTC`), under a name and email that aren't the owner's.
-5. `scripts/build.ps1` builds everything on Windows. `scripts/test-stage1.ps1` is the stage 1 test. `.github/workflows/build.yml` runs both on every push. The test prints its pictures in the log, and `scripts/pictures_from_log.py` turns them back into files.
+5. `scripts/build.ps1` builds everything on Windows. `scripts/test-stage1.ps1` installs, opens and removes Theseus, and `scripts/test-stage4.ps1` attacks the installed one. Never run them on a PC you use. `.github/workflows/build.yml` runs everything on every push. The test prints its pictures in the log, and `scripts/pictures_from_log.py` turns them back into files.
 6. Without Windows, `Theseus.Core` and `Theseus.Tests` still build and run. If the package site can't be reached, run `dotnet restore src/Theseus.Tests --source EMPTY_FOLDER -p:NuGetAudit=false -p:DisableTransitiveFrameworkReferenceDownloads=true`, then `dotnet build src/Theseus.Tests -c Release --no-restore`. Never put that last setting in `Directory.Build.props`: it stops the window from building.
 
 7. `scripts/build_fakes.py` builds the harmless fake bad mods. `Theseus.Tests --mods FOLDER` compares a private folder of real mods with the tested version, and `--hold FOLDER` holds and releases copies of them. Neither prints their names.
