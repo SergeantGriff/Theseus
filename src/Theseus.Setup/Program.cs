@@ -16,7 +16,7 @@ internal static class Program
     private const int Ok = 0, Cancelled = 1602, Failed = 1603, AlreadyRunning = 1618;
     private const uint Information = 0x40, Warning = 0x30, YesNo = 0x4, SecondButton = 0x100;
 
-    /// <summary>/quiet, /uninstall, /desktop and /log FILE.</summary>
+    /// <summary>/quiet, /uninstall, /desktop and /log FILE. /stop is for the installer of a newer version.</summary>
     [STAThread]
     public static int Main(string[] args)
     {
@@ -32,6 +32,15 @@ internal static class Program
         if (!IsAdministrator())
         {
             return RunAsAdministrator(args);
+        }
+
+        if (Has(args, "/stop"))
+        {
+            // The newer installer isn't in the Theseus folder, so Theseus doesn't listen to it. It does to this copy.
+            var stopLog = new SetupLog();
+            bool stopping = ServiceOps.AskToStop(stopLog);
+            stopLog.Save(logPath);
+            return stopping ? Ok : Failed;
         }
 
         using var one = new Mutex(false, @"Global\TheseusSetup");
@@ -80,7 +89,7 @@ internal static class Program
         else
         {
             if (!quiet && Native.MessageBoxW(IntPtr.Zero,
-                    "Theseus is unfinished. This only installs a test window that doesn't scan anything.\n\nInstall it?",
+                    "Theseus is unfinished. This is only for testing. It scans mods and moves dangerous ones to Quarantine, but it has no pages yet.\n\nInstall it?",
                     "Theseus", YesNo | Information | SecondButton) != 6)
             {
                 return Cancelled;
@@ -92,7 +101,7 @@ internal static class Program
 
         string? saved = done && logPath is null ? null : log.Save(logPath);
         int code = done
-            ? Say(quiet, uninstall || payload is null ? "Theseus was removed." : "The test window was installed. It's in the Start menu.", Information, Ok)
+            ? Say(quiet, uninstall || payload is null ? "Theseus was removed." : "Theseus was installed. Its test window is in the Start menu.", Information, Ok)
             : Say(quiet, "That didn't work." + (saved is null ? "" : " What happened is in " + saved), Warning, Failed);
         if (done && engine.RunsFromInside)
         {

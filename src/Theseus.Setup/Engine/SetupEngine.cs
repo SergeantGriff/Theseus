@@ -1,6 +1,6 @@
 // Adapted from Rempart (GPL v3), commit de787ed, src/Rempart.Setup/Engine/SetupEngine.cs.
-// Changed: English, Theseus names, no service yet, and Windows Settings keeps its Uninstall button until the files are
-// really gone.
+// Changed: English, Theseus names, two services, and Windows Settings keeps its Uninstall button until the files are really
+// gone.
 using System;
 using System.IO;
 using System.Linq;
@@ -22,7 +22,7 @@ internal sealed class SetupEngine
     public bool Install(Payload payload, string version, bool desktop)
     {
         string dir = WindowsIntegration.InstallDir, backup = WindowsIntegration.BackupDir;
-        bool backedUp = false, copying = false, integrating = false;
+        bool backedUp = false, copying = false, integrating = false, hadServices = ServiceOps.Exist;
         string step = "verifying the package";
         try
         {
@@ -34,7 +34,8 @@ internal sealed class SetupEngine
             step = "looking for an interrupted install";
             RecoverInterrupted();
 
-            step = "closing Theseus";
+            step = "stopping Theseus";
+            ServiceOps.Stop(dir, _log);
             WindowsIntegration.CloseProgramsUnder(dir, _log);
 
             step = "keeping the old version";
@@ -54,6 +55,10 @@ internal sealed class SetupEngine
             WindowsIntegration.SetShortcut(WindowsIntegration.DesktopShortcut, desktop);
             WindowsIntegration.WriteUninstallEntry(version, size);
 
+            step = "starting Theseus";
+            ServiceOps.Create(dir, _log);
+            ServiceOps.Start(_log);
+
             step = "finishing";
             if (backedUp)
             {
@@ -63,7 +68,7 @@ internal sealed class SetupEngine
         catch (Exception ex)
         {
             _log.Error($"Stopped while {step}", ex);
-            Undo(backedUp, copying, integrating);
+            Undo(backedUp, copying, integrating, hadServices);
             return false;
         }
 
@@ -76,9 +81,15 @@ internal sealed class SetupEngine
         return true;
     }
 
-    private void Undo(bool backedUp, bool copying, bool integrating)
+    private void Undo(bool backedUp, bool copying, bool integrating, bool hadServices)
     {
         // Each step is on its own, so one that fails never stops the others.
+        if (integrating)
+        {
+            Attempt("the new services", () => ServiceOps.Stop(WindowsIntegration.InstallDir, _log));
+            Attempt("the new version's programs", () => WindowsIntegration.CloseProgramsUnder(WindowsIntegration.InstallDir, _log));
+        }
+
         if (copying)
         {
             Attempt("the new files", () => WindowsIntegration.DeleteDirectory(WindowsIntegration.InstallDir));
@@ -93,6 +104,21 @@ internal sealed class SetupEngine
             Attempt("the Start menu shortcut", () => WindowsIntegration.SetShortcut(WindowsIntegration.StartMenuShortcut, false));
             Attempt("the desktop shortcut", () => WindowsIntegration.SetShortcut(WindowsIntegration.DesktopShortcut, false));
             Attempt("the line in Windows Settings", WindowsIntegration.RemoveUninstallEntry);
+        }
+
+        if (hadServices && File.Exists(WindowsIntegration.UiExe))
+        {
+            Attempt("the old version's services", () =>
+            {
+                ServiceOps.Create(WindowsIntegration.InstallDir, _log);
+                ServiceOps.Start(_log);
+            });
+        }
+        else if (!hadServices && integrating)
+        {
+            Attempt("the services", () => ServiceOps.Remove(_log));
+            Attempt("what Theseus adds to Windows", WindowsIntegration.RemoveTraces);
+            Attempt("the records", () => WindowsIntegration.DeleteData(_log));
         }
 
         _log.Info("Put the PC back the way it was.");
@@ -118,6 +144,7 @@ internal sealed class SetupEngine
         if (Directory.Exists(backup))
         {
             _log.Warn("An earlier install was interrupted. Putting the old version back first.");
+            ServiceOps.Stop(dir, _log);
             WindowsIntegration.CloseProgramsUnder(dir, _log);
             WindowsIntegration.DeleteDirectory(dir);
             Move(backup, dir);
@@ -148,8 +175,11 @@ internal sealed class SetupEngine
             string self = Assembly.GetExecutingAssembly().Location;
             RunsFromInside = self.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase);
 
+            ServiceOps.Stop(dir, _log);
             WindowsIntegration.CloseProgramsUnder(dir, _log);
+            ServiceOps.Remove(_log);
             var left = WindowsIntegration.DeleteDirectory(dir, RunsFromInside ? self : null)
+                .Concat(WindowsIntegration.DeleteData(_log))
                 .Concat(WindowsIntegration.DeleteDirectory(WindowsIntegration.BackupDir))
                 .Concat(WindowsIntegration.DeleteDirectory(WindowsIntegration.OldDir)).ToList();
             if (left.Count > 0)
@@ -159,6 +189,7 @@ internal sealed class SetupEngine
 
             WindowsIntegration.SetShortcut(WindowsIntegration.StartMenuShortcut, false);
             WindowsIntegration.SetShortcut(WindowsIntegration.DesktopShortcut, false);
+            WindowsIntegration.RemoveTraces();
             WindowsIntegration.RemoveUninstallEntry();
             _log.Info("Uninstalled.");
             return true;

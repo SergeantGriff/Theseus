@@ -53,7 +53,7 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
         }
 
         string heldAs = path + Ending;
-        for (int n = 1; Path.Exists(heldAs); n++)
+        for (int n = 1; ModFile.Exists(heldAs); n++)
         {
             heldAs = path + (n == 1 ? ".theseus" : ".theseus" + n) + Ending; // the user's own disabled file keeps its name
         }
@@ -109,7 +109,7 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
                 return ReleaseResult.NotOurs;
             }
 
-            if (Path.Exists(held.Original))
+            if (ModFile.Exists(held.Original))
             {
                 using var other = OpenIfSame(held.Original, held.Sha256);
                 if (other is null)
@@ -156,6 +156,8 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
         return true;
     }
 
+    public bool Repair() => table.Repair();
+
     /// <summary>Takes a mod off the list without touching any file.</summary>
     public void Forget(HeldMod held)
     {
@@ -172,10 +174,10 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
     /// <summary>After a power cut: a note without a held file means the mod was never moved, or is already back.</summary>
     public void Recover()
     {
-        foreach (var held in table.Data.Mods.Where(m => !Path.Exists(m.HeldAs)).ToList())
+        foreach (var held in table.Data.Mods.Where(m => !ModFile.Exists(m.HeldAs)).ToList())
         {
             // The disk or the folder may just not be there yet. Only a folder that's there and lacks the file says anything.
-            if (Directory.Exists(Path.GetDirectoryName(held.HeldAs)))
+            if (ModFile.HasFolder(held.HeldAs))
             {
                 Forget(held);
                 log($"after a restart: {Path.GetFileName(held.Original)} isn't held any more");

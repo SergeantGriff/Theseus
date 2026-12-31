@@ -82,7 +82,22 @@ public enum NoticeKind
     KeyStopped,
     MinecraftStopped,
     ReadyToPlay,
-    NoLongerFlagged
+    NoLongerFlagged,
+
+    /// <summary>Another program stopped Theseus.</summary>
+    TurnedOff,
+
+    /// <summary>Theseus crashed and started again.</summary>
+    Restarted,
+
+    /// <summary>Another program changed something of Theseus, and Theseus put it back.</summary>
+    Changed,
+
+    /// <summary>Something blocks Theseus from the internet.</summary>
+    InternetCutOff,
+
+    /// <summary>The settings were damaged, and so was their copy, so these are the defaults.</summary>
+    SettingsReset
 }
 
 /// <summary>
@@ -104,4 +119,7 @@ public sealed class Notice
 
     /// <summary>The mods folder of the game it's about, if it's about one.</summary>
     public string Folder { get; set; } = "";
+
+    /// <summary>What else there is to say, such as which program turned Theseus off, and for how long.</summary>
+    public Dictionary<string, string> Facts { get; set; } = [];
 }

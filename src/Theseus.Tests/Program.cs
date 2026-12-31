@@ -11,6 +11,21 @@ if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
     return BoxTests.Inside(what, where);
 }
 
+if (args is ["--closed-off", var how] && OperatingSystem.IsWindows())
+{
+    return WindowsServiceTests.Inside(how);
+}
+
+if (args is ["--fake-game", var game] && OperatingSystem.IsWindows())
+{
+    return WindowsGameTests.BuildInto(game);
+}
+
+if (args is ["--set", var records, .. var changes])
+{
+    return ServiceTests.Set(records, changes);
+}
+
 if (args is ["--pretend-pc", var folder, var job, var stopAt])
 {
     return CrashTests.Inside(folder, job, stopAt);
@@ -48,6 +63,12 @@ try
     CrashTests.Run(holding);
     GameTests.Run(holding);
     await RealTimeTests.Run(holding);
+    await ServiceTests.Run(holding);
+    if (OperatingSystem.IsWindows())
+    {
+        await WindowsServiceTests.Run(holding, Option("--program") is { } built ? OpenerFiles.In(built).Node : null);
+    }
+
     if (Option("--hold") is { } real)
     {
         RealTimeTests.RealMods(holding, real);

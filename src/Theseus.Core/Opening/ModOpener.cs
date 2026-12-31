@@ -15,7 +15,7 @@ public sealed record OpenerFiles(string Opener, string Node, string Host, string
     public static OpenerFiles In(string programFolder)
     {
         string own = Path.Combine(programFolder, "opener");
-        return new OpenerFiles(Path.Combine(programFolder, "Theseus.Opener.exe"), Path.Combine(own, "node.exe"), Path.Combine(own, "host.cjs"), Path.Combine(own, "minecraft-mod-malware-checker.html"));
+        return new OpenerFiles(Path.Combine(programFolder, "Theseus.Opener.exe"), Path.Combine(own, "Theseus.Node.exe"), Path.Combine(own, "host.cjs"), Path.Combine(own, "minecraft-mod-malware-checker.html"));
     }
 
     /// <summary>Extra words in front of the opener's own. Only tests need them.</summary>

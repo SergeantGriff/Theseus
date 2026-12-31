@@ -69,7 +69,7 @@ public sealed class GameGuard : IDisposable
     /// <summary>A Java program just started. It's paused right here, and everything else happens after that.</summary>
     public Task JavaStarted(int id)
     {
-        if (_ended || _programs.Open(id) is not { } program)
+        if (_ended || _keeper.Paused || _programs.Open(id) is not { } program)
         {
             return Task.CompletedTask;
         }
@@ -291,15 +291,21 @@ public sealed class GameGuard : IDisposable
                 continue;
             }
 
-            if (!program.HasEnded && FolderOf(program) is { } folder)
+            try
             {
-                Add(new Game(program, folder, _keeper.AlreadyPlaying(folder, program.Started), []));
-                _log("Minecraft was already running");
+                if (!program.HasEnded && FolderOf(program) is { } folder)
+                {
+                    Add(new Game(program, folder, _keeper.AlreadyPlaying(folder, program.Started), []));
+                    _log("Minecraft was already running");
+                    continue;
+                }
             }
-            else
+            catch (IOException ex)
             {
-                program.Dispose();
+                _log("couldn't look at a Java program that was already running: " + ex.Message);
             }
+
+            program.Dispose();
         }
     }
 

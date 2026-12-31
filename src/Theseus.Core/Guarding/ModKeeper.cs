@@ -2,6 +2,7 @@ using Theseus.Core.Online;
 using Theseus.Core.Opening;
 using Theseus.Core.Scanning;
 using Theseus.Core.Storage;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Guarding;
 
@@ -49,7 +50,7 @@ public sealed partial class ModKeeper : IDisposable
     private readonly Dictionary<string, (DateTime Until, TimeSpan Wait)> _later = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _missing = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _unfinished = new(StringComparer.OrdinalIgnoreCase);
-    private bool _lookNow = true, _looked, _changed, _disposed;
+    private bool _lookNow = true, _looked, _changed, _disposed, _recovered;
     private DateTime _lastLook;
 
     public ModKeeper(string dataFolder, MasterKey key, IModReader reader, VirusTotal virusTotal, ModRecords records, Func<GuardSettings> settings,
@@ -76,9 +77,7 @@ public sealed partial class ModKeeper : IDisposable
         _held = new HeldMods(held, log);
         _quarantine = new Quarantine(Path.Combine(dataFolder, "quarantine"), key, log);
         EmptyWorkFolder();
-        _quarantine.Recover();
-        _held.Recover();
-        ForgetOld();
+        Recover();
     }
 
     // Two copies of Theseus would work against each other.
@@ -114,7 +113,17 @@ public sealed partial class ModKeeper : IDisposable
         using var both = CancellationTokenSource.CreateLinkedTokenSource(stop, _stop.Token);
         while (!both.IsCancellationRequested)
         {
-            var wait = Step();
+            TimeSpan wait;
+            try
+            {
+                wait = Step();
+            }
+            catch (Exception ex)
+            {
+                _log("a step failed, and is tried again: " + ex);
+                wait = SettleTime * 5;
+            }
+
             try
             {
                 await _wake.WaitAsync(wait, both.Token).ConfigureAwait(false);
@@ -152,12 +161,93 @@ public sealed partial class ModKeeper : IDisposable
         }
     }
 
+    /// <summary>
+    /// Theseus was off for a moment. Reads every mod again and returns the names of the ones that are new or different since
+    /// then. Null when the user isn't logged in.
+    /// </summary>
+    public IReadOnlyList<string>? WhatChanged()
+    {
+        lock (_gate)
+        {
+            if (!UserRights.Available)
+            {
+                return null;
+            }
+
+            Recover();
+            var settings = _settings();
+            var before = Files.ToDictionary(f => f.Key, f => f.Value.Sha256, StringComparer.OrdinalIgnoreCase);
+            bool known = settings.ModsFolders.Any(f => _memory.Data.KnownFolders.Contains(f, StringComparer.OrdinalIgnoreCase));
+            foreach (string folder in settings.ModsFolders)
+            {
+                Look(settings, folder, readAll: true);
+            }
+
+            var changed = Files.Where(f => settings.ModsFolders.Any(m => IsIn(f.Key, m)) && before.GetValueOrDefault(f.Key) != f.Value.Sha256).Select(f => Path.GetFileName(f.Key))
+                .Concat(before.Keys.Where(b => settings.ModsFolders.Any(m => IsIn(b, m)) && !Files.ContainsKey(b)).Select(b => Path.GetFileName(b)!)).ToList();
+            Act(settings);
+            SaveIfChanged();
+            return known ? changed : [];
+        }
+    }
+
+    /// <summary>Puts Theseus's saved lists back when something else changed them. True when that was needed.</summary>
+    public bool RepairLists()
+    {
+        lock (_gate)
+        {
+            return _memory.Repair() | _held.Repair() | _quarantine.Repair();
+        }
+    }
+
+    /// <summary>Protection is paused: nothing is looked at, held or taken until it's switched on again.</summary>
+    public bool Paused
+    {
+        get;
+        set
+        {
+            lock (_gate)
+            {
+                field = value;
+                _lookNow = true;
+            }
+
+            Wake();
+        }
+    }
+
     /// <summary>Does everything that can be done right now, and says how long nothing else is needed.</summary>
     public TimeSpan Step()
     {
         TimeSpan next;
+        try
+        {
+            next = StepNow();
+        }
+        catch (NobodyLoggedInException)
+        {
+            return FirstRetry; // nothing to do for them until they're back
+        }
+
+        Stepped?.Invoke();
+        return next;
+    }
+
+    private TimeSpan StepNow()
+    {
         lock (_gate)
         {
+            if (!UserRights.Available)
+            {
+                throw new NobodyLoggedInException();
+            }
+
+            Recover();
+            if (Paused)
+            {
+                return LookEvery;
+            }
+
             var settings = _settings();
             if ((_lookNow && (Now - _lastLook).Duration() >= ShortWait) || (Now - _lastLook).Duration() >= NextLook())
             {
@@ -167,11 +257,8 @@ public sealed partial class ModKeeper : IDisposable
             Act(settings);
             StartJobs(settings); // after a new mod is held, so nothing reads it while it's being renamed
             SaveIfChanged();
-            next = NextStep(settings);
+            return NextStep(settings);
         }
-
-        Stepped?.Invoke();
-        return next;
     }
 
     // Files that are still coming in, and folders that went away, get another look sooner.
@@ -224,7 +311,7 @@ public sealed partial class ModKeeper : IDisposable
             List<FileInfo> files;
             try
             {
-                files = [.. inMods ? FilesInMods(new DirectoryInfo(folder), 0) : FilesInDownloads(folder)];
+                files = UserRights.Run(() => (inMods ? FilesInMods(new DirectoryInfo(folder), 0) : FilesInDownloads(folder)).ToList());
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -244,7 +331,7 @@ public sealed partial class ModKeeper : IDisposable
             bool first = inMods && !_memory.Data.KnownFolders.Contains(folder, StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
             {
-                LookAt(file, inMods, first, readAll, onlyFolder is not null);
+                UserRights.Run(() => LookAt(file, inMods, first, readAll, onlyFolder is not null));
             }
 
             var there = files.Select(f => f.FullName).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -527,7 +614,7 @@ public sealed partial class ModKeeper : IDisposable
             _later.Remove(old);
         }
 
-        if (!_memory.Data.FirstScanDone && _looked && !Mods.Values.Any(m => m.WasHereBefore && IsWaiting(m, settings) && HasPlace(m)))
+        if (!_memory.Data.FirstScanDone && _looked && (_memory.Data.KnownFolders.Count > 0 || settings.ModsFolders.Count == 0) && !Mods.Values.Any(m => m.WasHereBefore && IsWaiting(m, settings) && HasPlace(m)))
         {
             _memory.Data.FirstScanDone = true;
             _changed = true;
@@ -556,9 +643,9 @@ public sealed partial class ModKeeper : IDisposable
     {
         foreach (var held in _held.All.ToList())
         {
-            if (!Path.Exists(held.HeldAs))
+            if (!ModFile.Exists(held.HeldAs))
             {
-                if (Directory.Exists(Path.GetDirectoryName(held.HeldAs)))
+                if (ModFile.HasFolder(held.HeldAs))
                 {
                     _log($"the held copy of {Path.GetFileName(held.Original)} was removed by something else");
                     _held.Forget(held);
@@ -658,10 +745,9 @@ public sealed partial class ModKeeper : IDisposable
 
     private void Remember(string path, string sha256)
     {
-        var file = new FileInfo(path);
-        if (file.Exists)
+        if (UserRights.Run(() => new FileInfo(path) is { Exists: true } file ? new SeenFile(sha256, file.Length, file.LastWriteTimeUtc.Ticks) : null) is { } seen)
         {
-            Files[path] = new SeenFile(sha256, file.Length, file.LastWriteTimeUtc.Ticks);
+            Files[path] = seen;
             _changed = true;
         }
     }
@@ -756,7 +842,7 @@ public sealed partial class ModKeeper : IDisposable
             if (_quarantine.RemoveOriginal(mod))
             {
                 Files.Remove(mod.From);
-                if (_held.Of(mod.From) is { } held && !Path.Exists(held.HeldAs))
+                if (_held.Of(mod.From) is { } held && !ModFile.Exists(held.HeldAs))
                 {
                     _held.Forget(held);
                 }
@@ -779,6 +865,20 @@ public sealed partial class ModKeeper : IDisposable
         }
     }
 
+    // Finishes what a crash or a power cut interrupted. That can touch the user's files, so it waits until they're logged in.
+    private void Recover()
+    {
+        if (_recovered || !UserRights.Available)
+        {
+            return;
+        }
+
+        _quarantine.Recover();
+        _held.Recover();
+        ForgetOld();
+        _recovered = true;
+    }
+
     // Files that left long ago. What the user trusts is never forgotten.
     private void ForgetOld()
     {
@@ -791,19 +891,25 @@ public sealed partial class ModKeeper : IDisposable
 
     private void EmptyWorkFolder()
     {
+        Directory.CreateDirectory(_work); // the folder itself stays, because the mod opener has its own permission there
         try
         {
-            if (Directory.Exists(_work))
+            foreach (var left in new DirectoryInfo(_work).EnumerateFileSystemInfos())
             {
-                Directory.Delete(_work, true);
+                if (left is DirectoryInfo folder)
+                {
+                    folder.Delete(true);
+                }
+                else
+                {
+                    left.Delete();
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log("couldn't empty the work folder: " + ex.Message);
         }
-
-        Directory.CreateDirectory(_work);
     }
 
     /// <summary>Lets something look at everything Theseus knows, while nothing changes.</summary>

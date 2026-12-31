@@ -1,5 +1,6 @@
 using Theseus.Core.Scanning;
 using Theseus.Core.Storage;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Guarding;
 
@@ -108,11 +109,11 @@ public sealed class Quarantine
             return null;
         }
 
-        var about = new FileInfo(path);
+        var (changed, size) = UserRights.Run(() => new FileInfo(path) is var about ? (about.LastWriteTimeUtc, about.Length) : default);
         var mod = new QuarantinedMod
         {
             Id = Guid.NewGuid().ToString("N"), Sha256 = sha256, Original = original, From = path, Reason = reason, When = now,
-            Changed = about.LastWriteTimeUtc, Size = about.Length, Ran = ran, Record = record.Copy()
+            Changed = changed, Size = size, Ran = ran, Record = record.Copy()
         };
         try
         {
@@ -188,14 +189,17 @@ public sealed class Quarantine
         }
 
         string folder = Path.GetDirectoryName(mod.Original)!;
-        Directory.CreateDirectory(folder);
+        UserRights.Run(() => Directory.CreateDirectory(folder));
         mod.Stage = QuarantineStage.Restoring;
         _table.Save();
         string half = Path.Combine(folder, mod.Id + ".restoring");
         try
         {
-            File.Delete(half); // from a restore that the power cut off
-            using (var file = new FileStream(half, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var file = UserRights.Run(() =>
+            {
+                File.Delete(half); // from a restore that the power cut off
+                return new FileStream(half, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+            }))
             {
                 if (_box.Open<QuarantinedMod>(Locked(mod), part => file.Write(part), out _) != mod.Sha256)
                 {
@@ -205,9 +209,9 @@ public sealed class Quarantine
                 file.Flush(flushToDisk: true);
             }
 
-            File.SetLastWriteTimeUtc(half, mod.Changed);
+            UserRights.Run(() => File.SetLastWriteTimeUtc(half, mod.Changed));
             StopPoint.Pass("r-written");
-            string to = Place(half, mod);
+            string to = UserRights.Run(() => Place(half, mod));
             StopPoint.Pass("r-placed");
             Drop(mod);
             _log($"restored {mod.Name} as {Path.GetFileName(to)}");
@@ -215,7 +219,7 @@ public sealed class Quarantine
         }
         catch
         {
-            TryDelete(half);
+            UserRights.Run(() => TryDelete(half));
             mod.Stage = QuarantineStage.Kept;
             _table.Save();
             throw;
@@ -281,6 +285,8 @@ public sealed class Quarantine
     }
 
     public void Save() => _table.Save();
+
+    public bool Repair() => _table.Repair();
 
     /// <summary>
     /// After a crash or a power cut: finishes what was proved, drops what wasn't, and finishes a restore that had started.

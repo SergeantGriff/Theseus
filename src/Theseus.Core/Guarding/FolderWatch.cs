@@ -1,3 +1,5 @@
+using Theseus.Core.Windows;
+
 namespace Theseus.Core.Guarding;
 
 /// <summary>
@@ -20,7 +22,7 @@ public sealed class FolderWatch(Action changed) : IDisposable
                 Stop(old);
             }
 
-            foreach (var (folder, inside) in wanted.Where(w => !_watchers.ContainsKey(w.Folder) && Directory.Exists(w.Folder)))
+            foreach (var (folder, inside) in wanted.Where(w => !_watchers.ContainsKey(w.Folder) && UserRights.Available && ModFile.Exists(w.Folder)))
             {
                 try
                 {
@@ -38,7 +40,14 @@ public sealed class FolderWatch(Action changed) : IDisposable
 
                         changed();
                     };
-                    watcher.EnableRaisingEvents = true;
+                    UserRights.Run(() =>
+                    {
+                        using (ExecutionContext.SuppressFlow()) // only the watching starts with the user's rights, not what comes of it
+                        {
+                            watcher.EnableRaisingEvents = true;
+                        }
+                    });
+
                     _watchers[folder] = watcher;
                     changed(); // for whatever came in just before the watching started
                 }

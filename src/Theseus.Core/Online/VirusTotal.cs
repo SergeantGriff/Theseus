@@ -61,6 +61,12 @@ public sealed class VirusTotal(Web web, SealedTable<VirusTotalUse> use, Func<str
             return;
         }
 
+        if (key().Length == 0)
+        {
+            record.VirusTotal = Missing(record, Answer.BadKey); // no need to ask
+            return;
+        }
+
         use.Data.LastMinute.Add(Now);
         use.Data.Today++;
         use.Save(); // before asking, so a crash can't lose count

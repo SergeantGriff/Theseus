@@ -21,7 +21,11 @@ dotnet publish src/Theseus.Opener/Theseus.Opener.csproj -c Release -r win-x64 --
 $opener = Join-Path $files 'opener'
 Copy-Item borrowed/mod-checker/minecraft-mod-malware-checker.html $opener
 & (Join-Path $PSScriptRoot 'get-node.ps1') (Join-Path $root 'artifacts\node')
-Copy-Item artifacts/node/node.exe $opener
+Copy-Item artifacts/node/node.exe (Join-Path $opener 'Theseus.Node.exe') # so its rules can never touch another program's Node
+
+# The background service and the guard helper.
+dotnet publish src/Theseus.Service/Theseus.Service.csproj -c Release -r win-x64 --self-contained true -o $files
+dotnet publish src/Theseus.Guard/Theseus.Guard.csproj -c Release -r win-x64 --self-contained true -o $files
 
 # The small copy of the installer that uninstalls Theseus.
 Copy-Item artifacts/bin/Theseus.Setup/release/Theseus.Setup.exe $files

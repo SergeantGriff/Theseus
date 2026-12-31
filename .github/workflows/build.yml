@@ -66,5 +66,9 @@ jobs:
           Write-Host "::notice title=Mod checker::$pass of its own tests passed"
           if ($code -or $pass -ne 367) { Write-Host '::error::The mod checker did not pass all 367 of its own tests'; exit 1 }
 
-      - name: Install, open and remove the test window
+      - name: Install, open and remove Theseus
         run: scripts/test-stage1.ps1
+
+      - name: Attack the installed Theseus
+        if: success() || failure()
+        run: scripts/test-stage4.ps1

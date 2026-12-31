@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 
 namespace Theseus.Core.Online;
@@ -36,6 +37,12 @@ public sealed class Web : IDisposable
         _client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Theseus/{Product.Version} (https://github.com/SergeantGriff/Theseus)");
     }
 
+    /// <summary>
+    /// Something on this PC refused the last connection. A website that's down never looks like this, and neither does a PC
+    /// without internet.
+    /// </summary>
+    public bool CutOff { get; private set; }
+
     /// <summary>Asks a question. <paramref name="json"/> makes it a question with a body. Neither ever contains a mod.</summary>
     public async Task<WebAnswer> Ask(Uri address, (string Name, string Value)? key = null, string? json = null, CancellationToken stop = default)
     {
@@ -58,6 +65,7 @@ public sealed class Web : IDisposable
         try
         {
             using var answer = await _client.SendAsync(question, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+            CutOff = false;
             using var stream = await answer.Content.ReadAsStreamAsync(stop).ConfigureAwait(false);
             var all = new MemoryStream();
             var part = new byte[16384];
@@ -76,6 +84,7 @@ public sealed class Web : IDisposable
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !stop.IsCancellationRequested))
         {
+            CutOff = ex.InnerException is SocketException { SocketErrorCode: SocketError.AccessDenied };
             return new WebAnswer(0, "");
         }
     }

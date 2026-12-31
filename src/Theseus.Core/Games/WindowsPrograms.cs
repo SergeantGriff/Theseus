@@ -9,6 +9,11 @@ namespace Theseus.Core.Games;
 [SupportedOSPlatform("windows")]
 public sealed class WindowsPrograms : IPrograms
 {
+    /// <summary>
+    /// Clicks the X of a game's windows. The service can't reach the user's desktop, so it sets this to something that can.
+    /// </summary>
+    public Func<int, bool> CloseWindows { get; init; } = AskWindowsToClose;
+
     public IProgram? Open(int id)
     {
         const uint terminate = 0x1, readMemory = 0x10, ask = 0x400, pause = 0x800, wait = 0x00100000;
@@ -19,7 +24,7 @@ public sealed class WindowsPrograms : IPrograms
             return null;
         }
 
-        return new Program(id, handle);
+        return new Program(id, handle, CloseWindows);
     }
 
     public IReadOnlyList<int> RunningJava()
@@ -39,6 +44,24 @@ public sealed class WindowsPrograms : IPrograms
         return found;
     }
 
+    /// <summary>The same as clicking the X of each of a program's windows. False when it has none on this desktop.</summary>
+    public static bool AskWindowsToClose(int program)
+    {
+        const uint close = 0x10, owner = 4;
+        bool asked = false;
+        EnumWindows((window, extra) =>
+        {
+            _ = GetWindowThreadProcessId(window, out uint id);
+            if (id == (uint)program && IsWindowVisible(window) && GetWindow(window, owner) == IntPtr.Zero)
+            {
+                asked |= PostMessageW(window, close, IntPtr.Zero, IntPtr.Zero);
+            }
+
+            return true;
+        }, IntPtr.Zero);
+        return asked;
+    }
+
     private sealed class Program : IProgram
     {
         private readonly SafeProcessHandle _handle;
@@ -46,8 +69,11 @@ public sealed class WindowsPrograms : IPrograms
         private readonly RegisteredWaitHandle _watch;
         private readonly Waitable _waitable;
 
-        public Program(int id, SafeProcessHandle handle)
+        private readonly Func<int, bool> _closeWindows;
+
+        public Program(int id, SafeProcessHandle handle, Func<int, bool> closeWindows)
         {
+            _closeWindows = closeWindows;
             Id = id;
             _handle = handle;
             Started = GetProcessTimes(handle, out long started, out _, out _, out _) ? DateTime.FromFileTimeUtc(started) : default;
@@ -69,22 +95,7 @@ public sealed class WindowsPrograms : IPrograms
         // Ending it with code 0 keeps a launcher from calling it a crash.
         public void End() => _ = TerminateProcess(_handle, 0);
 
-        public bool AskToClose()
-        {
-            const uint close = 0x10, owner = 4;
-            bool asked = false;
-            EnumWindows((window, extra) =>
-            {
-                _ = GetWindowThreadProcessId(window, out uint id);
-                if (id == (uint)Id && IsWindowVisible(window) && GetWindow(window, owner) == IntPtr.Zero)
-                {
-                    asked |= PostMessageW(window, close, IntPtr.Zero, IntPtr.Zero);
-                }
-
-                return true;
-            }, IntPtr.Zero);
-            return asked;
-        }
+        public bool AskToClose() => _closeWindows(Id);
 
         // Windows keeps what a program was started with in the program's own memory. This reads one text from there: its
         // length in bytes, then where it is.

@@ -1,4 +1,5 @@
-# Stage 1's test: install the test window on this Windows computer, open it, break it on purpose, and remove it.
+# Stage 1's test: install Theseus on this Windows computer, open its test window, break the install on purpose, and remove it.
+# Since stage 4 it also looks after the two Windows services.
 # Only for a test computer. It needs administrator rights and scripts/build.ps1 to have run first.
 param([string]$Pictures = 'artifacts/pictures')
 $ErrorActionPreference = 'Stop'
@@ -8,6 +9,8 @@ $package = Join-Path $root 'artifacts\package'
 $setup = Join-Path $package 'setup\Theseus.Setup.exe'
 $files = Join-Path $package 'files'
 $work = Join-Path $root 'artifacts\stage1'
+$dataDir = 'C:\ProgramData\Theseus'
+$traps = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
 $null = New-Item $work, $Pictures -ItemType Directory -Force
 $installDir = 'C:\Program Files\Theseus'
 $entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Theseus'
@@ -44,6 +47,9 @@ function Get-Pc {
         'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall') {
         $list += Get-ChildItem $k -ErrorAction SilentlyContinue | ForEach-Object { "registry  $($_.Name)" }
     }
+    foreach ($k in 'Minimal', 'Network') {
+        $list += Get-ChildItem "HKLM:\SYSTEM\CurrentControlSet\Control\SafeBoot\$k" -ErrorAction SilentlyContinue | ForEach-Object { "registry  $($_.Name)" }
+    }
     foreach ($k in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run') {
         $item = Get-Item $k -ErrorAction SilentlyContinue
         if ($item) { $list += $item.GetValueNames() | ForEach-Object { "startup  $_" } }
@@ -63,8 +69,8 @@ function Get-Theseus { Get-Process Theseus -ErrorAction SilentlyContinue | Where
 function Open-Window {
     Start-Process $shortcut   # the way a person opens it
     for ($i = 0; $i -lt 120; $i++) {
-        $p = Get-Theseus | Select-Object -First 1
-        if ($p) { $p.Refresh(); if ($p.MainWindowHandle -ne 0) { $null = $p.Handle; return $p } }
+        $p = Get-Theseus | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+        if ($p) { $null = $p.Handle; return $p }
         Start-Sleep -Milliseconds 500
     }
     return $null
@@ -74,6 +80,16 @@ function Test-InstalledFiles {
     $want = Get-ChildItem $files -Recurse -File | ForEach-Object { "$($_.FullName.Substring($files.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object
     $have = Get-ChildItem $installDir -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName.Substring($installDir.Length)) $((Get-FileHash $_.FullName).Hash)" } | Sort-Object
     return ($want.Count -gt 0) -and (@($have).Count -eq $want.Count) -and -not (Compare-Object $want $have)
+}
+
+function Test-Services {
+    $all = @(Get-CimInstance Win32_Service -Filter "Name='Theseus' OR Name='TheseusGuard'")
+    return ($all.Count -eq 2) -and -not ($all | Where-Object { $_.State -ne 'Running' -or $_.StartMode -ne 'Auto' -or $_.StartName -ne 'LocalSystem' -or $_.PathName -notlike "`"$installDir\*.exe`"" })
+}
+
+function Test-Clean {
+    return -not (Test-Path $installDir) -and -not (Test-Path $entry) -and -not (Test-Path $shortcut) -and -not (Test-Path "$installDir.backup") -and
+        -not (Test-Path $dataDir) -and -not (Get-Service Theseus, TheseusGuard -ErrorAction SilentlyContinue)
 }
 
 $os = Get-CimInstance Win32_OperatingSystem
@@ -95,7 +111,15 @@ $null = New-Item $shortcut -ItemType Directory   # a folder is in the way of the
 $code = Invoke-Setup $setup '' 'halfway'
 Remove-Item $shortcut
 Check 'an install that fails halfway says so' ($code -eq 1603) "code $code"
-Check 'and it puts the computer back' (-not (Test-Path $installDir) -and -not (Test-Path $entry) -and -not (Test-Path "$installDir.backup"))
+Check 'and it puts the computer back' (Test-Clean)
+
+# Something keeps the service from starting. Malware can do that by asking Windows to start another program in its place.
+$null = New-Item "$traps\Theseus.Service.exe" -Force
+$null = New-ItemProperty "$traps\Theseus.Service.exe" -Name Debugger -Value 'C:\there-is-no-such-program.exe'
+$code = Invoke-Setup $setup '' 'no-start'
+Remove-Item "$traps\Theseus.Service.exe" -Recurse
+Check 'when the service cannot start, the install says so' ($code -eq 1603 -and (Get-Content "$work\no-start.log" -Raw) -match "didn't start") "code $code"
+Check 'and it puts the computer back too' (Test-Clean) "$(Get-Content "$work\no-start.log" -Raw)"
 
 # ---- 3. Install
 $code = Invoke-Setup $setup '' 'install'
@@ -104,6 +128,7 @@ if ($code -ne 0) { Show-Log 'install' }
 Check 'every installed file is exactly the one that was built' (Test-InstalledFiles)
 Check 'it is in Windows Settings, with a version and an Uninstall button' ((Test-Path $entry) -and (Get-ItemProperty $entry).DisplayName -eq 'Theseus' -and (Get-ItemProperty $entry).DisplayVersion -match '^\d+\.\d+\.\d+$' -and (Get-ItemProperty $entry).UninstallString -match 'Theseus\.Setup\.exe')
 Check 'it is in the Start menu' (Test-Path $shortcut)
+Check 'its two services run, start with Windows, and use only its own programs' (Test-Services)
 $acl = (Get-Acl $installDir).Access | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -match 'Users|Everyone|Authenticated' -and ($_.FileSystemRights.ToString() -match 'Write|Modify|FullControl|Delete') }
 Check 'normal programs cannot change its folder' (-not $acl) "$($acl | Out-String)"
 
@@ -119,7 +144,8 @@ if ($p) {
     $window = [Windows.Automation.AutomationElement]::FromHandle($handle)
     $texts = $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
     Check 'its title is Theseus' ($window.Current.Name -eq 'Theseus') "it is '$($window.Current.Name)'"
-    Check 'it says that it is a test window' (($texts -join '|') -match "This is a test window\. It doesn't scan anything yet\.") ($texts -join '|')
+    Check 'it says that it is a test window' (($texts -join '|') -match "This is a test window\. The pages come later\.") ($texts -join '|')
+    Check 'it hears from the service' (($texts -join '|') -match "You're protected\. 0 in Quarantine, 0 held\.") ($texts -join '|')
     Check 'it shows its version' (($texts -join '|') -match 'Version \d+\.\d+\.\d+, unfinished') ($texts -join '|')
     $null = [W]::SetWindowPos($handle, [IntPtr](-1), 0, 0, 0, 0, 0x43)
     $null = [W]::SetForegroundWindow($handle)
@@ -145,21 +171,27 @@ if ($p) {
     $p.Refresh()
     Check 'it keeps running and answering' (-not $p.HasExited -and $p.Responding)
     $null = $p.CloseMainWindow()
-    Check 'it closes normally' ($p.WaitForExit(15000) -and $p.ExitCode -eq 0) "code $($p.ExitCode)"
+    for ($i = 0; $i -lt 30; $i++) { Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.MainWindowHandle -eq 0) { break } }
+    Check 'it closes, and Theseus goes on without it' ($p.MainWindowHandle -eq 0 -and -not $p.HasExited -and (Test-Services))
+    $again = Open-Window
+    Check 'opening it again shows the same one, not a second one' ($again -and $again.Id -eq $p.Id -and @(Get-Theseus).Count -eq 1)
 }
 
 # ---- 5. Install again over itself while it's open, and once more with a failure halfway
 $p = Open-Window
 $code = Invoke-Setup $setup '' 'again'
-Check 'installing again over an open window works' ($null -ne $p -and $code -eq 0 -and $p.HasExited -and (Test-InstalledFiles)) "code $code"
+Check 'installing again over an open window works' ($null -ne $p -and $code -eq 0 -and $p.HasExited -and (Test-InstalledFiles) -and (Test-Services)) "code $code"
 if ($code -ne 0) { Show-Log 'again' }
 Remove-Item $shortcut
 $null = New-Item $shortcut -ItemType Directory
 $code = Invoke-Setup $setup '' 'again-halfway'
 Remove-Item $shortcut
-Check 'if installing again fails halfway, the old copy comes back whole' ($code -eq 1603 -and (Test-InstalledFiles) -and (Test-Path $entry)) "code $code"
+Check 'if installing again fails halfway, the old copy comes back whole and runs' ($code -eq 1603 -and (Test-InstalledFiles) -and (Test-Path $entry) -and (Test-Services)) "code $code"
+if (-not (Test-Services)) { Show-Log 'again-halfway' }
 $code = Invoke-Setup $setup '/desktop' 'repair'
-Check 'one more install repairs it, and the desktop shortcut can be chosen' ($code -eq 0 -and (Test-Path $shortcut) -and (Test-Path 'C:\Users\Public\Desktop\Theseus.lnk') -and -not (Test-Path "$installDir.old")) "code $code"
+Check 'one more install repairs it, and the desktop shortcut can be chosen' ($code -eq 0 -and (Test-Path $shortcut) -and (Test-Path 'C:\Users\Public\Desktop\Theseus.lnk') -and -not (Test-Path "$installDir.old") -and (Test-Services)) "code $code"
+$news = (Get-Content "$dataDir\memory.txt" | Select-Object -Skip 1 | ConvertFrom-Json).Notices
+Check 'none of that looked like an attack to it' (@($news).Count -eq 0) "$($news | ConvertTo-Json -Compress -Depth 5)"
 
 # ---- 6. Uninstall with the exact command Windows Settings uses, while the window is open
 $p = Open-Window
@@ -170,7 +202,8 @@ $ended = $u.WaitForExit(120000)
 Check 'it uninstalls while the window is open' ($ended -and $u.ExitCode -eq 0) "code $($u.ExitCode)"
 for ($i = 0; $i -lt 60 -and (Test-Path $installDir); $i++) { Start-Sleep -Seconds 1 }
 Check 'its folder is gone, without a restart' (-not (Test-Path $installDir)) "$(Get-ChildItem $installDir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName)"
-Check 'nothing of it is still running' (-not (Get-Process Theseus, Theseus.Setup -ErrorAction SilentlyContinue))
+Check 'nothing of it is still running' (-not (Get-Process Theseus, Theseus.* -ErrorAction SilentlyContinue))
+Check 'Quarantine, records and logs are gone too' (-not (Test-Path $dataDir)) "$(Get-ChildItem $dataDir -Recurse -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName)"
 $pending = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager').PendingFileRenameOperations
 Check 'nothing is waiting for a restart' (-not ($pending -match 'Theseus'))
 

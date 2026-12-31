@@ -172,10 +172,35 @@ internal static class WindowsGameTests
     private static void Link(string from, string to) =>
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{from}\" \"{to}\"") { CreateNoWindow = true })!.WaitForExit();
 
+    private static string? Java() => new[] { "JAVA_HOME_21_X64", "JAVA_HOME_17_X64", "JAVA_HOME_25_X64", "JAVA_HOME" }.Select(Environment.GetEnvironmentVariable)
+        .FirstOrDefault(h => h is not null && File.Exists(Path.Combine(h, "bin", "javac.exe")));
+
+    /// <summary>Builds the fake game into a folder, for the test of the installed program. Prints where Java is.</summary>
+    public static int BuildInto(string folder)
+    {
+        if (Java() is not { } java || !Build(java, folder))
+        {
+            return 1;
+        }
+
+        Console.WriteLine(Path.Combine(java, "bin", "javaw.exe"));
+        return 0;
+    }
+
+    private static bool Build(string java, string classes)
+    {
+        Directory.CreateDirectory(classes);
+        File.WriteAllText(Path.Combine(classes, "KnotClient.java"), FakeGame);
+        File.WriteAllText(Path.Combine(classes, "EntryPoint.java"), FakeLauncher);
+        using var made = Process.Start(new ProcessStartInfo(Path.Combine(java, "bin", "javac.exe"), ["-d", classes, Path.Combine(classes, "KnotClient.java"), Path.Combine(classes, "EntryPoint.java")]) { CreateNoWindow = true })!;
+        made.WaitForExit();
+        return made.ExitCode == 0;
+    }
+
     private static void RealGame(string work)
     {
         Checks.Section("A real Java program that behaves like Minecraft");
-        string? java = new[] { "JAVA_HOME_21_X64", "JAVA_HOME_17_X64", "JAVA_HOME_25_X64", "JAVA_HOME" }.Select(Environment.GetEnvironmentVariable).FirstOrDefault(h => h is not null && File.Exists(Path.Combine(h, "bin", "javac.exe")));
+        string? java = Java();
         if (java is null)
         {
             Checks.That("Java is on this computer", Environment.GetEnvironmentVariable("GITHUB_ACTIONS") is null);
@@ -183,16 +208,9 @@ internal static class WindowsGameTests
         }
 
         string classes = Path.Combine(work, "fake game");
-        Directory.CreateDirectory(classes);
-        File.WriteAllText(Path.Combine(classes, "KnotClient.java"), FakeGame);
-        File.WriteAllText(Path.Combine(classes, "EntryPoint.java"), FakeLauncher);
-        using (var made = Process.Start(new ProcessStartInfo(Path.Combine(java, "bin", "javac.exe"), ["-d", classes, Path.Combine(classes, "KnotClient.java"), Path.Combine(classes, "EntryPoint.java")]) { CreateNoWindow = true })!)
+        if (!Checks.That("the fake game is built", Build(java, classes)))
         {
-            made.WaitForExit();
-            if (!Checks.That("the fake game is built", made.ExitCode == 0))
-            {
-                return;
-            }
+            return;
         }
 
         using var pc = new TestPc(work);

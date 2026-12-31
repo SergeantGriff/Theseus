@@ -12,7 +12,8 @@
         <Image Source="/Assets/shield.png" Width="132" Height="132" RenderOptions.BitmapScalingMode="NearestNeighbor"
                AutomationProperties.Name="Theseus shield" />
         <TextBlock Text="Theseus" FontSize="40" FontWeight="Bold" Foreground="#FFFFFF" HorizontalAlignment="Center" Margin="0,18,0,10" />
-        <TextBlock Text="This is a test window. It doesn't scan anything yet." TextWrapping="Wrap" TextAlignment="Center" />
+        <TextBlock Text="This is a test window. The pages come later." TextWrapping="Wrap" TextAlignment="Center" />
+        <TextBlock x:Name="StatusText" AutomationProperties.AutomationId="Status" Text="Connecting to Theseus" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" />
         <TextBlock x:Name="VersionText" Foreground="#A9AEB9" HorizontalAlignment="Center" Margin="0,10,0,0" />
     </StackPanel>
 </Window>

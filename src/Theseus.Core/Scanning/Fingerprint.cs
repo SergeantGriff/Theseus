@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Scanning;
 
@@ -11,7 +12,7 @@ public sealed record Fingerprint(string Sha256, string Sha512, uint CurseForge, 
         using var a = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var b = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
         long size = 0, kept = 0;
-        using (var input = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan))
+        using (var input = UserRights.Run(() => new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan)))
         using (var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             var part = new byte[1 << 20];

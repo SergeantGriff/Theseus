@@ -332,6 +332,25 @@ public sealed partial class ModKeeper
 
     private void TakeBack(string key) => _changed |= _memory.Data.Notices.RemoveAll(n => n.Key == key) > 0;
 
+    /// <summary>For things that aren't about a mod, such as Theseus itself.</summary>
+    public void Tell(string key, NoticeKind kind, Dictionary<string, string> facts)
+    {
+        lock (_gate)
+        {
+            Raise(key, kind, [], facts: facts);
+            SaveIfChanged();
+        }
+    }
+
+    /// <summary>What an open notice says, or null when it isn't open.</summary>
+    public Notice? Open(string key)
+    {
+        lock (_gate)
+        {
+            return _memory.Data.Notices.Find(n => n.Key == key);
+        }
+    }
+
     // The mod was restored or deleted, so there's nothing left to say about it.
     private void Settled(string sha256)
     {
@@ -344,15 +363,15 @@ public sealed partial class ModKeeper
         _changed = true;
     }
 
-    internal void Raise(string key, NoticeKind kind, IReadOnlyList<string> mods, string folder = "", bool whenMinecraftCloses = false)
+    internal void Raise(string key, NoticeKind kind, IReadOnlyList<string> mods, string folder = "", bool whenMinecraftCloses = false, Dictionary<string, string>? facts = null)
     {
         lock (_gate)
         {
-            var notice = new Notice { Key = key, Kind = kind, Mods = [.. mods], Folder = folder, When = Now, WhenMinecraftCloses = whenMinecraftCloses };
+            var notice = new Notice { Key = key, Kind = kind, Mods = [.. mods], Folder = folder, When = Now, WhenMinecraftCloses = whenMinecraftCloses, Facts = facts ?? [] };
             _memory.Data.Notices.RemoveAll(n => n.Key == key);
             _memory.Data.Notices.Add(notice);
             _changed = true;
-            _log($"notice: {kind}, {string.Join(", ", mods.Select(m => Mods.TryGetValue(m, out var known) ? known.Record.Name : "a mod"))}");
+            _log($"notice: {kind}, {string.Join(", ", mods.Select(m => Mods.TryGetValue(m, out var known) ? known.Record.Name : "a mod").Concat(notice.Facts.Select(f => $"{f.Key}: {f.Value}")))}");
             NoticeChanged?.Invoke(notice);
         }
     }

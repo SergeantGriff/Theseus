@@ -92,14 +92,39 @@ public sealed class WindowsBox : IBox
         }
     }
 
-    // ---- who the program runs as: this user, minus everything that matters
+    // ---- who the program runs as: this user, minus everything that matters. For the service, which is Windows itself, that
+    // would still be somebody who may read everything. So there it's Windows' own account for unimportant things, minus the same.
+
+    private static bool ForService
+    {
+        get
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return identity.IsSystem;
+        }
+    }
+
+    private static SafeAccessTokenHandle StartingPoint(uint access)
+    {
+        SafeAccessTokenHandle token;
+        if (ForService)
+        {
+            const int asService = 5;
+            Check(LogonUserW("LOCAL SERVICE", "NT AUTHORITY", null, asService, 0, out token));
+        }
+        else
+        {
+            Check(OpenProcessToken(GetCurrentProcess(), access, out token));
+        }
+
+        return token;
+    }
 
     private static SafeAccessTokenHandle LowRightsToken()
     {
         const uint assign = 0x1, duplicate = 0x2, query = 0x8, adjustDefault = 0x80;
         const uint noPrivileges = 0x1, normalUser = 0x4;
-        Check(OpenProcessToken(GetCurrentProcess(), assign | duplicate | query | adjustDefault, out var own));
-        using (own)
+        using (var own = StartingPoint(assign | duplicate | query | adjustDefault))
         {
             var administrators = Sid(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
             var low = Sid(new SecurityIdentifier("S-1-16-4096"));
@@ -113,7 +138,7 @@ public sealed class WindowsBox : IBox
                 Check(SetTokenInformation(token, 25, ref label, Marshal.SizeOf<SidAndAttributes>() + 12));
 
                 // What the program makes for itself belongs to this user, so that it can use it.
-                using var identity = WindowsIdentity.GetCurrent();
+                using var identity = new WindowsIdentity(own.DangerousGetHandle());
                 var list = new RawAcl(2, 2);
                 list.InsertAce(0, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x10000000, identity.User!, false, null));
                 list.InsertAce(1, new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x10000000, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), false, null));
@@ -179,6 +204,7 @@ public sealed class WindowsBox : IBox
         _ = InitializeProcThreadAttributeList(IntPtr.Zero, 4, 0, ref size);
         var list = Marshal.AllocHGlobal(size);
         var data = Marshal.AllocHGlobal(64);
+        var ownDesktop = Marshal.StringToHGlobalUni(""); // the service has no desktop to share, so Windows gives the program its own
         var environment = Marshal.StringToHGlobalUni(string.Concat(job.Environment.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase).Select(e => $"{e.Key}={e.Value}\0")) + "\0");
         try
         {
@@ -199,6 +225,7 @@ public sealed class WindowsBox : IBox
                 {
                     Size = Marshal.SizeOf<StartupInfoEx>(),
                     Flags = 0x100,
+                    Desktop = ForService ? ownDesktop : IntPtr.Zero,
                     Input = nothing.DangerousGetHandle(),
                     Output = output.DangerousGetHandle(),
                     Error = nothing.DangerousGetHandle()
@@ -223,6 +250,7 @@ public sealed class WindowsBox : IBox
             Marshal.FreeHGlobal(list);
             Marshal.FreeHGlobal(data);
             Marshal.FreeHGlobal(environment);
+            Marshal.FreeHGlobal(ownDesktop);
         }
     }
 
@@ -318,6 +346,9 @@ public sealed class WindowsBox : IBox
 
     [DllImport("advapi32.dll", SetLastError = true)]
     private static extern bool OpenProcessToken(IntPtr process, uint access, out SafeAccessTokenHandle token);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool LogonUserW(string name, string domain, string? password, int kind, int provider, out SafeAccessTokenHandle token);
 
     [DllImport("advapi32.dll", SetLastError = true)]
     private static extern bool CreateRestrictedToken(SafeAccessTokenHandle token, uint flags, uint disableCount, [In] SidAndAttributes[] disable,

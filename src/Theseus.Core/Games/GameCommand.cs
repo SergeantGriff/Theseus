@@ -1,4 +1,5 @@
 using System.Text;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Games;
 
@@ -112,7 +113,7 @@ public static class GameCommand
                         continue; // not from another computer
                     }
 
-                    all.AddRange(file.Length <= MostArgumentFile ? SplitArgumentFile(File.ReadAllText(file.FullName)) : []);
+                    all.AddRange(UserRights.Run(() => file.Length) <= MostArgumentFile ? SplitArgumentFile(UserRights.Run(() => File.ReadAllText(file.FullName))) : []);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
                 {

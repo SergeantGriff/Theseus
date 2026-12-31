@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Guarding;
 
@@ -38,9 +39,17 @@ public sealed class ModFile : IDisposable
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <param name="toMove">True when it has to be renamed or deleted. That fails while the game is using it.</param>
-    public static ModFile Open(string path, bool toMove)
+    public static ModFile Open(string path, bool toMove) => UserRights.Run(() => OpenNow(path, toMove));
+
+    /// <summary>Whether anything has that name.</summary>
+    public static bool Exists(string path) => UserRights.Run(() => Path.Exists(path));
+
+    /// <summary>Whether the folder that a file belongs in is there. Without it, nothing can be said about the file.</summary>
+    public static bool HasFolder(string path) => UserRights.Run(() => Directory.Exists(Path.GetDirectoryName(path)));
+
+    private static ModFile OpenNow(string path, bool toMove)
     {
-        string? link = LinkOf(path);
+        string? link = new FileInfo(path).LinkTarget;
         if (!OperatingSystem.IsWindows())
         {
             // Only for tests: everything but Windows itself works the same.
@@ -69,7 +78,7 @@ public sealed class ModFile : IDisposable
     }
 
     /// <summary>Where a link points, or null when the path is a normal file.</summary>
-    public static string? LinkOf(string path) => new FileInfo(path).LinkTarget;
+    public static string? LinkOf(string path) => UserRights.Run(() => new FileInfo(path).LinkTarget);
 
     /// <summary>The fingerprint of a file as it is right now.</summary>
     public static string Sha256Of(string path)
@@ -86,8 +95,11 @@ public sealed class ModFile : IDisposable
     {
         if (_link is not null)
         {
-            var target = new FileInfo(Path.Combine(Path.GetDirectoryName(_path)!, _link));
-            string about = $"link to {_link}, {(target.Exists ? $"{target.Length} {target.LastWriteTimeUtc.Ticks}" : "nothing there")}";
+            string about = UserRights.Run(() =>
+            {
+                var target = new FileInfo(Path.Combine(Path.GetDirectoryName(_path)!, _link));
+                return $"link to {_link}, {(target.Exists ? $"{target.Length} {target.LastWriteTimeUtc.Ticks}" : "nothing there")}";
+            });
             return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(about)));
         }
 
@@ -115,7 +127,9 @@ public sealed class ModFile : IDisposable
     }
 
     /// <summary>Renames exactly this file, inside its own folder. It never replaces another one.</summary>
-    public void Rename(string to)
+    public void Rename(string to) => UserRights.Run(() => RenameNow(to));
+
+    private void RenameNow(string to)
     {
         if (!string.Equals(Path.GetDirectoryName(to), Path.GetDirectoryName(_path), StringComparison.Ordinal))
         {
@@ -153,7 +167,9 @@ public sealed class ModFile : IDisposable
     }
 
     /// <summary>Deletes exactly this file, also when it's marked read-only.</summary>
-    public void Delete()
+    public void Delete() => UserRights.Run(DeleteNow);
+
+    private void DeleteNow()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -241,7 +257,9 @@ public sealed class ModFile : IDisposable
     }
 
     /// <summary>Where a folder really is, so two ways to write the same place can be compared.</summary>
-    public static string RealFolder(string path)
+    public static string RealFolder(string path) => UserRights.Run(() => RealFolderNow(path));
+
+    private static string RealFolderNow(string path)
     {
         path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         if (!OperatingSystem.IsWindows())

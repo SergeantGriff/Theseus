@@ -1,3 +1,5 @@
+using Theseus.Core.Windows;
+
 namespace Theseus.Core.Scanning;
 
 /// <summary>Reads the note that Windows attaches to a downloaded file. It says which site the file came from.</summary>
@@ -8,7 +10,7 @@ public static class DownloadNote
     {
         try
         {
-            return Read(File.ReadAllText(path + ":Zone.Identifier"));
+            return Read(UserRights.Run(() => File.ReadAllText(path + ":Zone.Identifier")));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {

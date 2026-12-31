@@ -1,6 +1,6 @@
 // Adapted from Rempart (GPL v3), commit de787ed, src/Rempart.Setup/Engine: InstalledProduct.cs, WindowsIntegration.cs
 // and ServiceOps.cs (CloseProgramsUnder).
-// Changed: English, Theseus names, only what stage 1 installs, open windows are asked to close before they are forced,
+// Changed: English, Theseus names, open windows are asked to close before they are forced,
 // folder links are never followed, and nothing waits for a restart to be deleted.
 using System;
 using System.Collections.Generic;
@@ -10,6 +10,8 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32;
@@ -36,7 +38,9 @@ internal static class WindowsIntegration
 
     public static string DesktopShortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), "Theseus.lnk");
 
-    public static bool IsInstalled => File.Exists(UiExe) || Registry.LocalMachine.OpenSubKey(UninstallKey) is not null;
+    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Theseus");
+
+    public static bool IsInstalled => File.Exists(UiExe) || Registry.LocalMachine.OpenSubKey(UninstallKey) is not null || ServiceOps.Exist;
 
     public static void SetShortcut(string path, bool present)
     {
@@ -80,6 +84,75 @@ internal static class WindowsIntegration
     }
 
     public static void RemoveUninstallEntry() => Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
+
+    /// <summary>What Theseus itself adds to Windows while it runs.</summary>
+    public static void RemoveTraces()
+    {
+        using (var run = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true))
+        {
+            run?.DeleteValue("Theseus", false);
+        }
+
+        foreach (string kind in new[] { "Minimal", "Network" })
+        {
+            Registry.LocalMachine.DeleteSubKeyTree($@"SYSTEM\CurrentControlSet\Control\SafeBoot\{kind}\Theseus", false);
+        }
+    }
+
+    /// <summary>Quarantine, records and logs. Only the service may change them, so an administrator first has to take them back.</summary>
+    public static List<string> DeleteData(SetupLog log)
+    {
+        if (!Directory.Exists(DataDir))
+        {
+            return [];
+        }
+
+        Native.EnablePrivilege("SeTakeOwnershipPrivilege");
+        Native.EnablePrivilege("SeRestorePrivilege");
+        TakeBack(new DirectoryInfo(DataDir), log);
+        return DeleteDirectory(DataDir);
+    }
+
+    private static void TakeBack(DirectoryInfo folder, SetupLog log)
+    {
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        const InheritanceFlags all = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        try
+        {
+            var owner = new DirectorySecurity();
+            owner.SetOwner(administrators);
+            folder.SetAccessControl(owner);
+            var rights = new DirectorySecurity();
+            rights.SetAccessRuleProtection(true, false);
+            rights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, all, PropagationFlags.None, AccessControlType.Allow));
+            folder.SetAccessControl(rights);
+            foreach (var item in folder.GetFileSystemInfos())
+            {
+                if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    continue;
+                }
+
+                if (item is DirectoryInfo inside)
+                {
+                    TakeBack(inside, log);
+                }
+                else if (item is FileInfo file)
+                {
+                    var fileOwner = new FileSecurity();
+                    fileOwner.SetOwner(administrators);
+                    file.SetAccessControl(fileOwner);
+                    var fileRights = new FileSecurity();
+                    fileRights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, AccessControlType.Allow));
+                    file.SetAccessControl(fileRights);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            log.Warn($"{folder.Name} may stay behind: {ex.Message}");
+        }
+    }
 
     /// <summary>Closes Theseus programs that run from <paramref name="directory"/>, except the uninstaller itself.</summary>
     public static void CloseProgramsUnder(string directory, SetupLog log)

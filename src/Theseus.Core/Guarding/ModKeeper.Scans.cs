@@ -37,6 +37,28 @@ public sealed partial class ModKeeper
     /// <summary>True while a full scan is paused. New mods are still scanned.</summary>
     public bool FullScanPaused { get; set; }
 
+    /// <summary>The user changed a website's key, so there's no reason to wait before trying again.</summary>
+    public void KeyChanged()
+    {
+        lock (_gate)
+        {
+            foreach (var (lane, name) in new[] { (_askVirusTotal, "virustotal"), (_askModrinth, "modrinth") })
+            {
+                lane.NotBefore = default;
+                foreach (string waiting in _later.Keys.Where(k => k.StartsWith(name + " ", StringComparison.Ordinal)).ToList())
+                {
+                    _later.Remove(waiting);
+                }
+            }
+
+            _toldAboutKey = false;
+            TakeBack("key");
+            SaveIfChanged();
+        }
+
+        Wake();
+    }
+
     /// <summary>Waits for whatever is being read or asked right now.</summary>
     internal async Task Jobs()
     {

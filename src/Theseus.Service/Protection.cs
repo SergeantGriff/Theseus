@@ -1,0 +1,802 @@
+using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
+using Theseus.Core;
+using Theseus.Core.Games;
+using Theseus.Core.Guarding;
+using Theseus.Core.Online;
+using Theseus.Core.Opening;
+using Theseus.Core.Protecting;
+using Theseus.Core.Scanning;
+using Theseus.Core.Settings;
+using Theseus.Core.Storage;
+using Theseus.Core.Talk;
+using Theseus.Core.Windows;
+
+namespace Theseus.Service;
+
+/// <summary>Where Theseus is, and what it may do there. Tests use another place, without touching Windows itself.</summary>
+public sealed record Place
+{
+    /// <summary>The folder with Theseus's programs.</summary>
+    public required string Programs { get; init; }
+
+    /// <summary>The folder for Quarantine, records and logs.</summary>
+    public required string Data { get; init; }
+    public string Channel { get; init; } = Message.Channel;
+
+    /// <summary>It runs as the real Windows service, so it uses the user's rights, locks itself, and looks after the guard.</summary>
+    public bool Installed { get; init; }
+
+    /// <summary>The programs the channel listens to, besides Theseus's own. Only for tests.</summary>
+    public IReadOnlyList<string> AlsoTrusted { get; init; } = [];
+
+    /// <summary>A pretend mod opener and a pretend internet. Only for tests.</summary>
+    public IModReader? Reader { get; init; }
+    public HttpMessageHandler? Internet { get; init; }
+
+    /// <summary>Whether a program has administrator rights. Only tests change it.</summary>
+    public Func<SafeProcessHandle, bool> IsElevated { get; init; } = Core.Windows.Programs.IsElevated;
+}
+
+/// <summary>Everything the background service does, put together.</summary>
+public sealed class Protection : IDisposable
+{
+    private static readonly TimeSpan TrayPatience = TimeSpan.FromMinutes(5);
+
+    private readonly Place _place;
+    private readonly LogFile _log;
+    private readonly MasterKey _key;
+    private readonly SettingsStore _settings;
+    private readonly UserSession _user = new();
+    private readonly SealedTable<RunRecord> _run;
+    private readonly RunRecord _last;
+    private readonly string _boot;
+    private readonly Web _web;
+    private readonly ModKeeper _keeper;
+    private readonly GameGuard _games;
+    private readonly FolderWatch _folders;
+    private readonly Firewall _firewall;
+    private readonly ProgramFiles _files;
+    private readonly SelfProtection _self;
+    private readonly PipeServer _pipe;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly Task _working;
+    private readonly Timer _look;
+    private readonly Lock _looking = new();
+    private readonly Lock _changing = new();
+    private JavaStarts? _java;
+    private Timer? _resume;
+    private ProgramWait? _tray;
+    private DateTime _trayStarted;
+    private int _trayTroubles, _looks;
+    private bool _ended, _told;
+
+    /// <summary>Asks the program to end: 0 for good, because an update is waiting.</summary>
+    public Action? EndForUpdate { get; set; }
+
+    /// <summary>Self-protection was switched on or off, so the service takes or refuses the order to stop.</summary>
+    public Action<bool>? LockChanged { get; set; }
+
+    public Protection(Place place)
+    {
+        _place = place;
+        string? folderProblem = place.Installed ? DataFolder.Prepare(place.Data) : null;
+        _log = new LogFile(Path.Combine(place.Data, "logs"), "theseus");
+        _log.Write($"Theseus {Product.Version} started");
+        if (folderProblem is not null)
+        {
+            _log.Write(folderProblem);
+        }
+
+        _key = MasterKey.Open(place.Data);
+        _settings = new SettingsStore(place.Data, _key);
+        _log.Keep = _settings.Now.KeepLogs;
+        foreach (string problem in _settings.Problems)
+        {
+            _log.Write(problem);
+        }
+
+        // How did the last run end? That has to be read before this run is written down.
+        _boot = place.Installed ? Boot.Now : "test";
+        _run = new SealedTable<RunRecord>(Path.Combine(place.Data, RunRecord.File), _key.For(RunRecord.Key));
+        _last = _run.Data;
+        _run.Change(new RunRecord { Boot = _boot, Started = DateTime.UtcNow });
+
+        if (place.Installed)
+        {
+            _user.Owner = _settings.State.Owner;
+            UserRights.Token = () => _user.Rights;
+        }
+
+        ChooseFolders();
+        _web = new Web(place.Internet);
+        var reader = place.Reader ?? new ModOpener(new WindowsBox(), OpenerFiles.In(place.Programs), _log.Write);
+        var virusTotal = new VirusTotal(_web, new SealedTable<VirusTotalUse>(Path.Combine(place.Data, "virustotal.txt"), _key.For("virustotal")), () => _settings.Key("VirusTotal"));
+        var records = new ModRecords(_web, () => _settings.Key("CurseForge") is { Length: > 0 } key ? key : null);
+        GuardSettings Guarding() => _settings.Now.ForGuarding();
+        _keeper = new ModKeeper(place.Data, _key, reader, virusTotal, records, Guarding, _log.Write);
+        _keeper.NoticeChanged += n => Task.Run(() => _pipe?.Tell(Commands.NoticeEvent, n));
+        _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write);
+        _folders = new FolderWatch(_keeper.LookNow);
+        _keeper.Stepped += () => _folders.Watch(_settings.Now.ModsFolders, _settings.Now.DownloadFolders);
+
+        _firewall = new Firewall(ProgramPath(SelfProtection.ServiceFile), new[] { SelfProtection.WindowFile, SelfProtection.GuardFile, "Theseus.Opener.exe", @"opener\Theseus.Node.exe", "Theseus.Setup.exe" }.Select(ProgramPath));
+        _files = new ProgramFiles(place.Programs, place.Data, _key, _log.Write);
+        _self = new SelfProtection(new SelfProtectionRules
+        {
+            Folder = place.Programs,
+            Files = _files,
+            StartWithWindows = () => _settings.Now.StartWithWindows,
+            Also =
+            [
+                ("Settings", _settings.Repair),
+                ("Theseus's records", () => _keeper.RepairLists() | _run.Repair()),
+                ("Firewall for Theseus", () => _settings.Now.Firewall && _firewall.Repair())
+            ],
+            Changed = SomethingChanged,
+            Log = _log.Write
+        });
+
+        if (_settings.Now.Firewall)
+        {
+            StartFirewall();
+        }
+
+        ResumeOrStayPaused();
+        ListenForJava();
+        _settings.Changed += SettingsChanged;
+        _pipe = new PipeServer(new PipeRules
+        {
+            Channel = place.Channel,
+            Trusted = [ProgramPath(SelfProtection.WindowFile), ProgramPath("Theseus.Setup.exe"), .. place.AlsoTrusted],
+            Own = Environment.ProcessPath!,
+            Folder = place.Programs,
+            NeedsApproval = NeedsApproval,
+            Do = Do,
+            Attack = Attacked,
+            Log = _log.Write,
+            IsElevated = place.IsElevated
+        });
+        _working = Task.Run(() => _keeper.Run(_stop.Token));
+        _look = new Timer(_ => Look(), null, TimeSpan.Zero, TimeSpan.FromSeconds(10));
+    }
+
+    /// <summary>The user's settings lock the service.</summary>
+    public bool Locked => _settings.Now.SelfProtection;
+
+    private string ProgramPath(string file) => Path.Combine(_place.Programs, file);
+
+    // ---- starting
+
+    // The very first time: works for whoever is at the PC, and scans Minecraft's mods folder and Downloads.
+    private void ChooseFolders()
+    {
+        if (!_place.Installed || (_settings.State.Owner.Length > 0 && _settings.Now.ModsFolders.Count + _settings.Now.DownloadFolders.Count > 0))
+        {
+            return;
+        }
+
+        if (_settings.State.Owner.Length == 0)
+        {
+            string here = UserSession.WhoIsHere();
+            if (here.Length == 0)
+            {
+                return; // nobody has logged in yet
+            }
+
+            _settings.State.Owner = _user.Owner = here;
+            _settings.SaveState();
+        }
+
+        if (_user.Folder(UserSession.AppData) is { } appData && _user.Folder(UserSession.Downloads) is { } downloads)
+        {
+            _settings.Change(_settings.Now with { ModsFolders = [Path.Combine(appData, ".minecraft", "mods")], DownloadFolders = [downloads] });
+            _log.Write("scans Minecraft's mods folder and Downloads");
+        }
+    }
+
+    // What there is to tell about the last run. It waits until the user is logged in, because their mods are checked first.
+    private void TellAboutLastRun(IReadOnlyList<string> alsoChanged)
+    {
+        if (_settings.WasReset)
+        {
+            _keeper.Tell("settings", NoticeKind.SettingsReset, []);
+        }
+
+        if (_place.Installed ? !Boot.IsThis(_last.Boot, _last.Started) : _last.Boot != _boot)
+        {
+            return; // the PC was restarted, or lost its power
+        }
+
+        StopNote? note = null;
+        for (int i = 0; i < 12 && note is null; i++)
+        {
+            note = SealedTable<StopNote>.Peek(Path.Combine(_place.Data, StopNote.File), _key.For(StopNote.Key));
+            if (note is not null && (note.Boot != _boot || note.At < _last.Started))
+            {
+                note = null;
+            }
+
+            if (note is null)
+            {
+                if (_last.Ended.Length > 0)
+                {
+                    return; // it was meant to end, and the guard has nothing to say about it
+                }
+
+                Thread.Sleep(250); // the guard may still be writing
+            }
+        }
+
+        if (_last.Ended.Length > 0 && note is not { Abandoned: true })
+        {
+            return;
+        }
+
+        IReadOnlyList<string>? changed = null;
+        while ((changed = _keeper.WhatChanged()) is null)
+        {
+            if (_stop.Token.WaitHandle.WaitOne(TimeSpan.FromSeconds(5)))
+            {
+                return;
+            }
+        }
+
+        var facts = new Dictionary<string, string>
+        {
+            ["Mods"] = changed.Count == 0 ? "no changes" : string.Join(", ", changed.Take(20)),
+            ["Off"] = note is null ? "" : Math.Max(1, (int)Math.Round((_run.Data.Started - note.At).TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture)
+        };
+        if (note is not null)
+        {
+            facts["At"] = note.At.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (note is { Crashed: true })
+        {
+            _keeper.Tell("restarted", NoticeKind.Restarted, facts);
+            return;
+        }
+
+        facts["By"] = note?.By ?? "";
+        facts["StartedBy"] = note?.StartedBy ?? "";
+        facts["AlsoChanged"] = string.Join(", ", alsoChanged);
+        _keeper.Tell("turned off", NoticeKind.TurnedOff, facts);
+    }
+
+    // ---- every 10 seconds
+
+    private void Look()
+    {
+        if (_place.Installed)
+        {
+            GuardSignal.Send(GuardSignal.Alive); // before anything that could take a while
+        }
+
+        if (!_looking.TryEnter())
+        {
+            return;
+        }
+
+        try
+        {
+            if (_ended)
+            {
+                return;
+            }
+
+            if (!_told)
+            {
+                _told = true;
+                IReadOnlyList<string> changed = [];
+                if (_place.Installed && _settings.Now.SelfProtection)
+                {
+                    changed = _self.Start(fresh: !_run.WasThere || _last.Ended is "maintenance" or "asked");
+                    _log.Write($"Self-protection is on. It holds {_files.Count} files.");
+                }
+
+                _ = Task.Run(() => Safely("telling about the last run", () => TellAboutLastRun(changed)));
+            }
+
+            _looks++;
+            Safely("listening for Minecraft", ListenForJava);
+            Safely("the internet", LookAtInternet);
+            if (_place.Installed)
+            {
+                Safely("the folders", ChooseFolders);
+                Safely("the guard helper", KeepGuard);
+                Safely("the tray icon", KeepTray);
+            }
+        }
+        finally
+        {
+            _looking.Exit();
+        }
+    }
+
+    private void Safely(string what, Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception ex)
+        {
+            _log.Write($"a problem with {what}: {ex.Message}");
+        }
+    }
+
+    private void ListenForJava()
+    {
+        if (_java is { Works: true })
+        {
+            return;
+        }
+
+        bool again = _java is not null;
+        _java?.Dispose();
+        _java = null;
+        try
+        {
+            _java = new JavaStarts(_place.Installed ? "Theseus" : "Theseus-" + _place.Channel, id => _games.JavaStarted(id), _log.Write);
+            if (again)
+            {
+                SomethingChanged(["How Theseus sees that Minecraft starts"]);
+            }
+        }
+        catch (Exception ex)
+        {
+            _log.Write("Windows doesn't report new programs: " + ex.Message);
+        }
+    }
+
+    // Is another program cutting Theseus off? A site that's down, or a PC without internet, is something else.
+    private void LookAtInternet()
+    {
+        if (_looks % 6 != 1 && !_web.CutOff)
+        {
+            return;
+        }
+
+        string? by = null;
+        var redirected = Firewall.RedirectedSites(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"drivers\etc\hosts"), Web.Allowed);
+        var blocks = _firewall.ForeignBlocks();
+        if (blocks.Count > 0)
+        {
+            by = string.Join(", ", blocks.Select(b => b.Name).Where(n => n.Length > 0).Distinct().Take(3));
+        }
+        else if (redirected.Count > 0)
+        {
+            by = "hosts, a Windows file with addresses. It sends " + string.Join(" and ", redirected) + " somewhere else";
+        }
+        else if (_web.CutOff)
+        {
+            // Nothing says who it is. Is it still going on?
+            _web.Ask(new Uri("https://api.modrinth.com/"), stop: _stop.Token).GetAwaiter().GetResult();
+            by = _web.CutOff ? "" : null;
+        }
+
+        if (by is null)
+        {
+            if (_cutOff is not null)
+            {
+                _log.Write("nothing blocks Theseus from the internet any more");
+                _keeper.CloseNotice("internet");
+                _cutOff = null;
+                _keeper.LookNow();
+            }
+        }
+        else if (_cutOff != by)
+        {
+            _cutOff = by;
+            _keeper.Tell("internet", NoticeKind.InternetCutOff, new Dictionary<string, string> { ["By"] = by });
+        }
+    }
+
+    private string? _cutOff;
+
+    private void KeepGuard()
+    {
+        if (ServiceControl.ProgramOf(Product.Guard) == 0 && !_ended)
+        {
+            _log.Write("the guard helper wasn't running. Starting it: " + ServiceControl.Start(Product.Guard));
+        }
+    }
+
+    // The shield by the clock. If something ends it, it comes back.
+    private void KeepTray()
+    {
+        if (_user.Rights is null)
+        {
+            _tray?.Dispose();
+            _tray = null;
+            return;
+        }
+
+        if (_tray?.WaitOne(0) == false || _pipe.Connected > 0)
+        {
+            return; // it's running, or the user opened the window themselves
+        }
+
+        var now = DateTime.UtcNow;
+        _trayTroubles = now - _trayStarted < TrayPatience ? _trayTroubles : 0;
+        if (_trayTroubles >= 10)
+        {
+            return; // it keeps ending right away, so it isn't started over and over
+        }
+
+        bool again = _tray is not null;
+        _tray?.Dispose();
+        _tray = null;
+        if (_user.Start(ProgramPath(SelfProtection.WindowFile), "--tray") is { } program)
+        {
+            _trayProgram?.Dispose();
+            _trayProgram = program;
+            _tray = new ProgramWait(program);
+            _trayStarted = now;
+            _trayTroubles++;
+            _log.Write(again ? "the tray icon was gone, so it was started again" : "started the tray icon");
+        }
+    }
+
+    private SafeProcessHandle? _trayProgram;
+
+    // The service isn't on the user's desktop. So a small program there clicks the X of the game's window for it.
+    private bool CloseWindows(int game)
+    {
+        if (!_place.Installed)
+        {
+            return WindowsPrograms.AskWindowsToClose(game);
+        }
+
+        using var helper = _user.Start(ProgramPath(SelfProtection.WindowFile), "--close-game " + game);
+        if (helper is null)
+        {
+            return false;
+        }
+
+        using var ended = new ProgramWait(helper);
+        return ended.WaitOne(TimeSpan.FromSeconds(10)) && Programs.ExitCodeOf(helper) == 0;
+    }
+
+    private void SomethingChanged(IReadOnlyList<string> names)
+    {
+        var all = (_keeper.Open("changed")?.Facts.GetValueOrDefault("What")?.Split(", ") ?? []).Union(names);
+        _keeper.Tell("changed", NoticeKind.Changed, new Dictionary<string, string> { ["What"] = string.Join(", ", all) });
+    }
+
+    private void Attacked(string what, string program)
+    {
+        _log.Write($"{what}: {program}");
+        _keeper.Tell("attack", NoticeKind.Changed, new Dictionary<string, string> { ["What"] = what, ["By"] = Path.GetFileName(program) });
+    }
+
+    // ---- the switches
+
+    private void StartFirewall()
+    {
+        try
+        {
+            _firewall.Start();
+            _log.Write("Firewall for Theseus is on");
+        }
+        catch (Exception ex)
+        {
+            _log.Write(ex.Message);
+        }
+    }
+
+    private void SettingsChanged(AppSettings before, AppSettings now)
+    {
+        _log.Keep = now.KeepLogs;
+        _log.Write("the settings were changed");
+        if (before.Firewall != now.Firewall)
+        {
+            if (now.Firewall)
+            {
+                StartFirewall();
+            }
+            else
+            {
+                _firewall.Stop();
+                _log.Write("Firewall for Theseus is off");
+            }
+        }
+
+        if (_place.Installed)
+        {
+            if (before.SelfProtection != now.SelfProtection)
+            {
+                if (now.SelfProtection)
+                {
+                    _self.Start(fresh: true);
+                }
+                else
+                {
+                    _self.StepAside();
+                }
+
+                LockChanged?.Invoke(now.SelfProtection);
+                _log.Write("Self-protection is " + (now.SelfProtection ? "on" : "off"));
+            }
+            else if (before.StartWithWindows != now.StartWithWindows)
+            {
+                _self.SettingsChanged();
+            }
+        }
+
+        _keeper.LookNow();
+        TellStatus();
+    }
+
+    private void ResumeOrStayPaused()
+    {
+        var state = _settings.State;
+        var left = state.PausedUntil - DateTime.UtcNow;
+        bool paused = state.PausedInBoot == _boot && (state.PausedUntil is null || left > TimeSpan.Zero);
+        _resume?.Dispose();
+        _resume = paused && left is { } wait ? new Timer(_ => Resume(), null, wait, Timeout.InfiniteTimeSpan) : null;
+        if (!paused && state.PausedInBoot.Length > 0)
+        {
+            (state.PausedInBoot, state.PausedUntil) = ("", null);
+            _settings.SaveState();
+        }
+
+        if (_keeper.Paused != paused)
+        {
+            _keeper.Paused = paused;
+            _log.Write(paused ? "protection is paused" : "protection is on again, and scans anything new");
+        }
+    }
+
+    private void Pause(int? minutes)
+    {
+        (_settings.State.PausedInBoot, _settings.State.PausedUntil) = (_boot, minutes is { } m ? DateTime.UtcNow.AddMinutes(Math.Clamp(m, 1, 60)) : null);
+        _settings.SaveState();
+        ResumeOrStayPaused();
+        TellStatus();
+    }
+
+    private void Resume()
+    {
+        (_settings.State.PausedInBoot, _settings.State.PausedUntil) = ("", null);
+        _settings.SaveState();
+        ResumeOrStayPaused();
+        TellStatus();
+    }
+
+    // ---- what the window asks
+
+    private bool NeedsApproval(string what, JsonElement? data)
+    {
+        if (what == Commands.Stop)
+        {
+            return true; // whatever the settings are
+        }
+
+        if (!_settings.Now.AskBeforeLowering)
+        {
+            return false;
+        }
+
+        try
+        {
+            return what switch
+            {
+                Commands.UseAnyway or Commands.UseForNow or Commands.PlayWith or Commands.Restore or Commands.Pause => true,
+                Commands.SetSettings => _settings.Now.Lowers(Message.Unpack<AppSettings>(data) ?? throw new ArgumentException("no settings")),
+                _ => false
+            };
+        }
+        catch (Exception ex) when (ex is JsonException or ArgumentException or NotSupportedException)
+        {
+            return true; // when it can't be read, it's better to ask
+        }
+    }
+
+    private object? Do(Caller caller, string what, JsonElement? data)
+    {
+        T Need<T>() where T : class => Message.Unpack<T>(data) ?? throw new ArgumentException("Something is missing in that request.");
+        switch (what)
+        {
+            case Commands.Status:
+                return Status();
+            case Commands.Settings:
+                return _settings.Now;
+            case Commands.SetSettings:
+                lock (_changing)
+                {
+                    _settings.Change(Checked(Need<AppSettings>()));
+                }
+
+                return _settings.Now;
+            case Commands.SetKey:
+                var key = Need<KeyChoice>();
+                if (key.Site is not ("VirusTotal" or "CurseForge") || key.Key.Length > 500 || key.Key.Any(c => c is < '!' or > '~'))
+                {
+                    throw new ArgumentException("That doesn't look like a key.");
+                }
+
+                _settings.SetKey(key.Site, key.Key);
+                _log.Write($"the key for {key.Site} was changed");
+                _keeper.KeyChanged();
+                return true;
+            case Commands.Notices:
+                return _keeper.Show((m, _, _) => m.Notices.ToArray());
+            case Commands.CloseNotice:
+                _keeper.CloseNotice(Need<NoticeChoice>().Key);
+                return true;
+            case Commands.UseAnyway:
+                _keeper.UseAnyway(Need<ModChoice>().Sha256);
+                return true;
+            case Commands.KeepOut:
+                _keeper.KeepOut(Need<ModChoice>().Sha256);
+                return true;
+            case Commands.QuarantineMod:
+                _keeper.QuarantineNow(Need<ModChoice>().Sha256);
+                return true;
+            case Commands.DeleteMod:
+                _keeper.DeleteMod(Need<ModChoice>().Sha256);
+                return true;
+            case Commands.UseForNow:
+                _keeper.UseForNow();
+                return true;
+            case Commands.Quarantine:
+                return _keeper.Show((_, _, q) => q.All.ToArray());
+            case Commands.Restore:
+                return _keeper.Restore(Need<QuarantineChoice>().Id);
+            case Commands.DeleteForGood:
+                _keeper.Delete(Need<QuarantineChoice>().Id);
+                return true;
+            case Commands.PlayWith:
+                _keeper.PlayWith(Need<GameChoice>().Folder);
+                return true;
+            case Commands.PlayWithout:
+                _keeper.PlayWithout(Need<GameChoice>().Folder);
+                return true;
+            case Commands.CloseGame:
+                _ = _games.CloseNow();
+                return true;
+            case Commands.FullScan:
+                _keeper.FullScan();
+                return true;
+            case Commands.PauseScan:
+                _keeper.FullScanPaused = Need<ScanPause>().On;
+                _keeper.LookNow();
+                return true;
+            case Commands.StopScan:
+                _keeper.StopFullScan();
+                return true;
+            case Commands.Pause:
+                Pause(Need<PauseChoice>().Minutes);
+                return true;
+            case Commands.Resume:
+                Resume();
+                return true;
+            case Commands.Stop:
+                if (!caller.Elevated || !caller.Path.Equals(ProgramPath("Theseus.Setup.exe"), StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("Only the Theseus installer can ask for that.");
+                }
+
+                _ = Task.Delay(300).ContinueWith(_ => StopForUpdate(), TaskScheduler.Default); // the answer goes out first
+                return true;
+            default:
+                throw new ArgumentException("Theseus doesn't know that request.");
+        }
+    }
+
+    // Folders come from the window, so they're checked: a real folder on this PC, and never one of Windows or of Theseus.
+    private AppSettings Checked(AppSettings next)
+    {
+        foreach (string folder in next.ModsFolders.Concat(next.DownloadFolders))
+        {
+            if (!Path.IsPathFullyQualified(folder) || folder.StartsWith(@"\\", StringComparison.Ordinal) || folder.TrimEnd('\\').Length < 4
+                || new[] { Environment.GetFolderPath(Environment.SpecialFolder.Windows), _place.Programs, _place.Data }.Any(p => (folder.TrimEnd('\\') + "\\").StartsWith(p.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new ArgumentException("Theseus can't scan " + folder);
+            }
+        }
+
+        return next with { CloseAt = next.CloseAt is null or 3 or 5 or 7 ? next.CloseAt : 5 };
+    }
+
+    private StatusAnswer Status()
+    {
+        var now = _settings.Now;
+        var broken = new List<string>();
+        if (now.Firewall && !_firewall.IsOn)
+        {
+            broken.Add("Firewall for Theseus");
+        }
+
+        if (_place.Installed && now.SelfProtection && !_self.IsOn && _told)
+        {
+            broken.Add("Self-protection");
+        }
+
+        if (_java is not { Works: true })
+        {
+            broken.Add("Block Minecraft during a scan");
+        }
+
+        var (quarantined, held, bad) = _keeper.Show((m, h, q) => (q.All.Select(x => x.Sha256).Distinct().Count(), h.All.Count, m.Notices.Exists(n => n.Kind == NoticeKind.KeyStopped)));
+        if (bad)
+        {
+            broken.Add("VirusTotal");
+        }
+
+        return new StatusAnswer
+        {
+            Version = Product.Version, Paused = _keeper.Paused, PausedUntil = _settings.State.PausedUntil, SelfProtection = now.SelfProtection, Firewall = now.Firewall,
+            Broken = broken, Playing = _games.Playing, InQuarantine = quarantined, Held = held
+        };
+    }
+
+    private void TellStatus() => Safely("the status", () => _pipe.Tell(Commands.StatusEvent, Status()));
+
+    // ---- Windows
+
+    /// <summary>The PC woke up.</summary>
+    public void Woke()
+    {
+        _log.Write("the PC woke up");
+        _keeper.LookNow();
+    }
+
+    /// <summary>Somebody logged in or out.</summary>
+    public void SessionChanged()
+    {
+        _user.Refresh();
+        _trayTroubles = 0;
+        _log.Write(_user.Rights is null ? "the user isn't logged in" : "the user is logged in");
+        _keeper.LookNow();
+        _look.Change(TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
+    }
+
+    private void StopForUpdate()
+    {
+        _log.Write("stopping for an update or to be uninstalled");
+        WriteEnd("maintenance");
+        lock (_looking)
+        {
+            _ended = true;
+        }
+
+        _self.StepAside();
+        GuardSignal.Send(GuardSignal.Leave);
+        EndForUpdate?.Invoke();
+    }
+
+    /// <summary>Writes down that this end was meant to happen, so nobody is told about it.</summary>
+    public void WriteEnd(string why)
+    {
+        if (_run.Data.Ended.Length == 0)
+        {
+            _run.Change(new RunRecord { Boot = _boot, Started = _run.Data.Started, Ended = why, EndedAt = DateTime.UtcNow });
+        }
+    }
+
+    public void Dispose()
+    {
+        _ended = true;
+        _look.Dispose();
+        _resume?.Dispose();
+        _pipe.Dispose();
+        _java?.Dispose();
+        _games.Dispose();
+        _stop.Cancel();
+        _ = Task.WhenAny(_working, Task.Delay(TimeSpan.FromSeconds(8))).Wait(TimeSpan.FromSeconds(9));
+        _folders.Dispose();
+        _keeper.Dispose();
+        _self.Dispose();
+        _files.Dispose();
+        _firewall.Dispose();
+        _web.Dispose();
+        _tray?.Dispose();
+        _trayProgram?.Dispose();
+        _user.Dispose();
+        _log.Write("Theseus ended");
+        _log.Dispose();
+    }
+}

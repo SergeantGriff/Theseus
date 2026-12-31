@@ -47,6 +47,10 @@ public sealed class SealedTable<T> where T : class, new()
     private readonly string _path;
     private readonly byte[] _key;
     private readonly Lock _gate = new();
+    private (long Size, DateTime Changed)? _saved;
+
+    /// <summary>Only reads what another Theseus program saved, and never writes. Null when there's nothing good.</summary>
+    public static T? Peek(string path, byte[] key) => Read(path, key) ?? Read(path + ".bak", key);
 
     public SealedTable(string path, byte[] key)
     {
@@ -55,11 +59,14 @@ public sealed class SealedTable<T> where T : class, new()
         if (Read(path) is { } data)
         {
             Data = data;
+            WasThere = true;
+            Look();
         }
         else if (Read(path + ".bak") is { } saved)
         {
             // Repaired right away. Otherwise the next save would replace the good copy with the damaged one.
             Data = saved;
+            WasThere = true;
             Problem = $"used the saved copy of {Path.GetFileName(path)}";
             File.Delete(path);
             Save();
@@ -74,18 +81,67 @@ public sealed class SealedTable<T> where T : class, new()
     public T Data { get; private set; }
 
     /// <summary>What went wrong while opening it, for the log. Null when nothing did.</summary>
-    public string? Problem { get; private set; }
+    public string? Problem { get; }
+
+    /// <summary>There was something saved that could be read.</summary>
+    public bool WasThere { get; }
+
+    /// <summary>Saves something else in its place.</summary>
+    /// <param name="bothCopies">
+    /// The saved copy gets the new content too. For things where an older copy would be worse than none, such as settings that
+    /// protected less.
+    /// </param>
+    public void Change(T data, bool bothCopies = false)
+    {
+        lock (_gate)
+        {
+            Data = data;
+            Save();
+            if (bothCopies)
+            {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Puts the file back if it isn't what Theseus saved last, because something else changed or deleted it. True when that
+    /// was needed.
+    /// </summary>
+    public bool Repair()
+    {
+        lock (_gate)
+        {
+            if (_saved is null || (new FileInfo(_path) is { Exists: true } file && (file.Length, file.LastWriteTimeUtc) == _saved))
+            {
+                return false;
+            }
+
+            if (Read(_path) is null)
+            {
+                File.Delete(_path); // so the damaged one never becomes the saved copy
+            }
+
+            Save();
+            return true;
+        }
+    }
 
     public void Save()
     {
         lock (_gate)
         {
             string body = JsonSerializer.Serialize(Data);
-            SafeFiles.Replace(_path, Encoding.UTF8.GetBytes(Seal(body) + "\n" + body));
+            SafeFiles.Replace(_path, Encoding.UTF8.GetBytes(Seal(body, _key) + "\n" + body));
+            Look();
         }
     }
 
-    private T? Read(string path)
+    private void Look() => _saved = new FileInfo(_path) is { Exists: true } file ? (file.Length, file.LastWriteTimeUtc) : null;
+
+    private T? Read(string path) => Read(path, _key);
+
+    private static T? Read(string path, byte[] key)
     {
         try
         {
@@ -96,7 +152,7 @@ public sealed class SealedTable<T> where T : class, new()
             }
 
             string body = all[65..];
-            return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(body)), Encoding.ASCII.GetBytes(all[..64]))
+            return CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Seal(body, key)), Encoding.ASCII.GetBytes(all[..64]))
                 ? JsonSerializer.Deserialize<T>(body)
                 : null;
         }
@@ -106,5 +162,5 @@ public sealed class SealedTable<T> where T : class, new()
         }
     }
 
-    private string Seal(string body) => Convert.ToHexStringLower(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(body)));
+    private static string Seal(string body, byte[] key) => Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(body)));
 }
