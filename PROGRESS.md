@@ -5,7 +5,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | Stage | What gets built | Status |
 | --- | --- | --- |
 | 1. Workshop | This project, the borrowed code, and a plain test window | **Passed**, December 31, 2026 (UTC) |
-| 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | Not started |
+| 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | **Passed**, December 31, 2026 (UTC) |
 | 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | Not started |
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | Not started |
 | 5. New abilities | Update check, Mod DNA, rule trial | Not started |
@@ -32,6 +32,27 @@ Tested on GitHub's Windows computers, Windows Server 2022 (build 20348) and Wind
 - The installer's plain message boxes. The test installs quietly. Stage 8 replaces them with the drawn pages.
 - A power cut in the middle of an install. That belongs to stage 8.
 
+## Stage 2: what was proved
+
+Tested on the same two Windows computers, with the same results on both: 208 of 208 checks. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/52941559122)
+
+- **Same results as the tested version.** All 94 of the owner's mods got exactly the same rating: 84 clean, 10 with a weak flag, none dangerous. That test ran privately, not here, because nobody's mods belong in this project. The mod checker author's 152 test mods got the same ratings too.
+- **Every fake bad mod is caught.** 11 of the 17 fakes are dangerous in different ways, including hidden inside other mods and inside modpacks, and all are quarantined. The harmless one passes, the fake library is flagged, and the ones that can't be read are held.
+- **How a mod is judged.** Every row of the blueprint's table, all 7 strictness levels, and trust.
+- **The locked box.** What opens a mod has no administrator rights, can't save or change anything, can't start programs, and is stopped when it uses too much memory or time.
+- **The real websites.** VirusTotal, Modrinth and CurseForge were asked without a key, and their answers are understood.
+
+**What failed on the way:** a library rule gave one false alarm on a real mod, because its table was wrong about that library. Windows reported a stopped program with a different code than expected. The newer Node prints its test totals differently. All three are fixed.
+
+**Not tested:**
+
+- A real VirusTotal result with a real key, and a real CurseForge match. Both need the owner's keys, which never go in chat or in this project. The answers were tested with a pretend internet.
+- Real malware. The bad mods are harmless imitations.
+
+**Still open, on purpose:** the program with Theseus's own rules has no code for going online, but Windows doesn't block it yet. The firewall in stage 4 does that, and the test already prints whether it's reachable. The mod checker's part can't go online now.
+
+**For stage 3:** `Judge.Decide` says what should happen to a mod, and `ModScanner.Scan` takes one file through all three methods. Nothing holds, moves or quarantines a file yet, and nothing watches folders.
+
 ## For whoever continues
 
 1. Read `docs/BLUEPRINT.md`, `docs/BUILDER-NOTES.md` and `docs/drawings/` first. The blueprint decides how Theseus behaves, the drawings decide how it looks and what it says.
@@ -41,4 +62,6 @@ Tested on GitHub's Windows computers, Windows Server 2022 (build 20348) and Wind
 5. `scripts/build.ps1` builds everything on Windows. `scripts/test-stage1.ps1` is the stage 1 test. `.github/workflows/build.yml` runs both on every push. The test prints its pictures in the log, and `scripts/pictures_from_log.py` turns them back into files.
 6. Without Windows, `Theseus.Core` and `Theseus.Tests` still build and run. If the package site can't be reached, run `dotnet restore src/Theseus.Tests --source EMPTY_FOLDER -p:NuGetAudit=false -p:DisableTransitiveFrameworkReferenceDownloads=true`, then `dotnet build src/Theseus.Tests -c Release --no-restore`. Never put that last setting in `Directory.Build.props`: it stops the window from building.
 
-**Needed for stage 2, and not in this project:** the 87 mods for the "same results" test. They're the owner's, so they're only ever tested privately, never here. The fake bad mods have to be written again, because their source was missing from the build kit.
+7. `scripts/build_fakes.py` builds the harmless fake bad mods. `Theseus.Tests --mods FOLDER` compares a private folder of real mods with the tested version, and never prints their names.
+
+**Not in this project:** the owner's own mods. Stages 5 and 6 need them again. Ask the owner first, copy them from the PC read-only, and add their file names to the private word list.
