@@ -10,6 +10,11 @@ if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
     return BoxTests.Inside(what, where);
 }
 
+if (args is ["--pretend-pc", var folder, var job, var stopAt])
+{
+    return CrashTests.Inside(folder, job, stopAt);
+}
+
 string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
 
 string root = AppContext.BaseDirectory;
@@ -36,6 +41,13 @@ try
 
     Directory.Delete(online, true);
     ScannerTests.Rules();
+    string holding = Path.Combine(work, "holding");
+    Directory.CreateDirectory(holding);
+    HoldTests.Run(holding);
+    CrashTests.Run(holding);
+    GameTests.Run(holding);
+    await RealTimeTests.Run(holding);
+    Directory.Delete(holding, true);
 
     if (Option("--program") is { } program)
     {
@@ -55,6 +67,7 @@ try
         if (Option("--fakes") is { } fakes)
         {
             await ScannerTests.Fakes(fakes, box, files, oldHost, work);
+            await RealTimeTests.Fakes(work, fakes, new ModOpener(box, files, _ => { }));
         }
 
         if (Option("--mods") is { } mods)

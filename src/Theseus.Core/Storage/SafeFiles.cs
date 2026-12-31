@@ -52,7 +52,23 @@ public sealed class SealedTable<T> where T : class, new()
     {
         _path = path;
         _key = key;
-        Data = Read(path) ?? FromBackup() ?? StartFresh();
+        if (Read(path) is { } data)
+        {
+            Data = data;
+        }
+        else if (Read(path + ".bak") is { } saved)
+        {
+            // Repaired right away. Otherwise the next save would replace the good copy with the damaged one.
+            Data = saved;
+            Problem = $"used the saved copy of {Path.GetFileName(path)}";
+            File.Delete(path);
+            Save();
+        }
+        else
+        {
+            Data = new T();
+            Problem = File.Exists(path) ? $"couldn't read {Path.GetFileName(path)}, so it starts fresh" : null;
+        }
     }
 
     public T Data { get; private set; }
@@ -67,27 +83,6 @@ public sealed class SealedTable<T> where T : class, new()
             string body = JsonSerializer.Serialize(Data);
             SafeFiles.Replace(_path, Encoding.UTF8.GetBytes(Seal(body) + "\n" + body));
         }
-    }
-
-    private T? FromBackup()
-    {
-        var saved = Read(_path + ".bak");
-        if (saved is not null)
-        {
-            Problem = $"used the saved copy of {Path.GetFileName(_path)}";
-        }
-
-        return saved;
-    }
-
-    private T StartFresh()
-    {
-        if (File.Exists(_path))
-        {
-            Problem = $"couldn't read {Path.GetFileName(_path)}, so it starts fresh";
-        }
-
-        return new T();
     }
 
     private T? Read(string path)

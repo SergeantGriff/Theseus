@@ -604,3 +604,12 @@ The builder adds small fixes to this table as they happen.
 | 2 | The three new rules have no weight written down. | Each weighs the same as the checker's own rule for Chrome on Windows: saved logins are serious, the folder alone needs review. |
 | 2 | The 180-second scan limit went by the clock. At the lowest priority, a game could stretch a normal scan past it, and a good mod would be held. | The 180 seconds are processor time now, with 15 minutes as the end of it. |
 | 2 | "Trusting a mod" didn't say what happens when a trusted flag gets milder. | Only a new flag, a more serious one, or more VirusTotal engines count as new. |
+| 3 | It isn't said what happens to a link in the mods folder that points to another file. | It's held like a file that can't be read. Theseus never follows it, and never touches what it points to. |
+| 3 | "Every .jar file in the mods folders" doesn't say whether folders inside them count. Some loaders load those too. | They count, except hidden ones and the one where Forge unpacks mods, because the game writes those itself while it runs. |
+| 3 | A mods folder can be added later, with mods already in it. | Those count as "there before Theseus", so they aren't held. |
+| 3 | A mod that's already in can get weak flags from two methods later on. | That's a notification. Only a serious flag takes a mod out again. |
+| 3 | "Just tell me" leaves a dangerous mod in place, but a new one is already held at that moment. | It stays held until the user chooses. A mod that the user keeps this way never closes Minecraft by itself. |
+| 3 | "An exact match with known malware" wasn't defined. | The mod checker's rules for one known kind of malware, and the 70 markers with malware's own names and servers. |
+| 3 | A newer file can come in under the name of a mod that's still held. | The newest one gets the name back. The older one stays disabled. |
+| 3 | Theseus can't have seen whether a mod ran before it was installed, or while it was off. | It compares the mod's date with Minecraft's own log. |
+| 3 | A saved table that was repaired from its copy could lose that copy at the next save. | It's repaired right away. |

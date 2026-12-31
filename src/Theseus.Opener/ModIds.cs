@@ -1,11 +1,21 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Theseus.Opener;
 
 /// <summary>What a mod says about itself. Anyone can write anything here, so it's a claim, never proof.</summary>
-internal sealed record ModId(string Loader, string Id, string Version, string Name);
+internal sealed record ModId(string Loader, string Id, string Version, string Name)
+{
+    /// <summary>Other IDs it answers to.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> AlsoCalled { get; init; } = [];
+
+    /// <summary>The mods it can't work without.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Needs { get; init; } = [];
+}
 
 internal static partial class ModIds
 {
@@ -15,6 +25,9 @@ internal static partial class ModIds
     public const string ModrinthPack = "modrinth.index.json", CurseForgePack = "manifest.json";
 
     private static readonly JsonDocumentOptions Loose = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
+
+    // Not mods anyone could add or remove.
+    private static readonly HashSet<string> NotMods = new(StringComparer.Ordinal) { "minecraft", "java", "fabricloader", "fabric-loader", "quilt_loader", "forge", "neoforge" };
 
     [GeneratedRegex("\"(id|modid|version|name)\"\\s*:\\s*\"([^\"\\\\]{1,200})\"")]
     private static partial Regex JsonLine();
@@ -27,9 +40,9 @@ internal static partial class ModIds
         string text = Encoding.UTF8.GetString(data).TrimStart('\uFEFF');
         return file switch
         {
-            "fabric.mod.json" => FromJson("Fabric", text, root => root, "id", "name"),
-            "quilt.mod.json" => FromJson("Quilt", text, root => root.GetProperty("quilt_loader"), "id", "name"),
-            "mcmod.info" => FromJson("Forge", text, FirstOldForgeMod, "modid", "name"),
+            "fabric.mod.json" => FromJson("Fabric", text, root => root, "id", mod => (Names(mod, "provides"), Names(mod, "depends"))),
+            "quilt.mod.json" => FromJson("Quilt", text, root => root.GetProperty("quilt_loader"), "id", mod => (Names(mod, "provides"), Names(mod, "depends"))),
+            "mcmod.info" => FromJson("Forge", text, FirstOldForgeMod, "modid", _ => ([], [])), // these lists are rarely true
             "META-INF/mods.toml" => FromToml("Forge", text),
             "META-INF/neoforge.mods.toml" => FromToml("NeoForge", text),
             _ => null
@@ -57,14 +70,15 @@ internal static partial class ModIds
         }
     }
 
-    private static ModId? FromJson(string loader, string text, Func<JsonElement, JsonElement> find, string id, string name)
+    private static ModId? FromJson(string loader, string text, Func<JsonElement, JsonElement> find, string id, Func<JsonElement, (IReadOnlyList<string> AlsoCalled, IReadOnlyList<string> Needs)> others)
     {
         try
         {
             using var json = JsonDocument.Parse(text, Loose);
             var mod = find(json.RootElement);
             string found = Text(mod, id);
-            return found.Length == 0 ? null : new ModId(loader, found, Text(mod, "version"), Text(mod, name));
+            var (called, needs) = others(mod);
+            return found.Length == 0 ? null : new ModId(loader, found, Text(mod, "version"), Text(mod, "name")) { AlsoCalled = called, Needs = [.. needs.Where(n => !NotMods.Contains(n))] };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         {
@@ -86,7 +100,62 @@ internal static partial class ModIds
 
         int end = text.IndexOf("[[", mods + 8, StringComparison.Ordinal);
         var parts = TomlLine().Matches(end < 0 ? text[mods..] : text[mods..end]).GroupBy(m => m.Groups[1].Value).ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
-        return parts.TryGetValue("modId", out string? id) ? new ModId(loader, id, parts.GetValueOrDefault("version", ""), parts.GetValueOrDefault("displayName", "")) : null;
+        return parts.TryGetValue("modId", out string? id)
+            ? new ModId(loader, id, parts.GetValueOrDefault("version", ""), parts.GetValueOrDefault("displayName", "")) { Needs = NeedsInToml(text, id) }
+            : null;
+    }
+
+    // [[dependencies.examplemod]] parts, each with a modId and either mandatory=true or type="required".
+    private static List<string> NeedsInToml(string text, string id)
+    {
+        var needs = new List<string>();
+        foreach (string part in text.Split("[[").Skip(1).Take(500))
+        {
+            string head = part.Split("]]")[0].Trim();
+            if (head.StartsWith("dependencies.", StringComparison.Ordinal) && head["dependencies.".Length..].Trim('"', '\'', ' ') == id
+                && Dependency().Matches(part).ToDictionaryOfFirst() is var lines && lines.TryGetValue("modId", out string? other)
+                && !NotMods.Contains(other) && lines.GetValueOrDefault("mandatory", "true") == "true" && lines.GetValueOrDefault("type", "required") == "required")
+            {
+                needs.Add(other);
+            }
+        }
+
+        return needs;
+    }
+
+    [GeneratedRegex("""^\s*(modId|mandatory|type)\s*=\s*["']?([^"'\s#]{1,100})""", RegexOptions.Multiline)]
+    private static partial Regex Dependency();
+
+    private static Dictionary<string, string> ToDictionaryOfFirst(this MatchCollection found) =>
+        found.GroupBy(m => m.Groups[1].Value).ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
+
+    // A list of IDs can be {"id": "version"}, ["id"] or [{"id": "id"}]. Quilt also writes "group:id", and lists of which any will do.
+    private static List<string> Names(JsonElement mod, string list)
+    {
+        var names = new List<string>();
+        if (mod.TryGetProperty(list, out var all))
+        {
+            if (all.ValueKind == JsonValueKind.Object)
+            {
+                names.AddRange(all.EnumerateObject().Select(p => p.Name));
+            }
+            else if (all.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var one in all.EnumerateArray())
+                {
+                    if (one.ValueKind == JsonValueKind.String)
+                    {
+                        names.Add(one.GetString()!);
+                    }
+                    else if (Text(one, "id") is { Length: > 0 } id && !(one.TryGetProperty("optional", out var optional) && optional.ValueKind == JsonValueKind.True))
+                    {
+                        names.Add(id);
+                    }
+                }
+            }
+        }
+
+        return [.. names.Select(n => n[(n.LastIndexOf(':') + 1)..])];
     }
 
     private static string Text(JsonElement from, string name) =>

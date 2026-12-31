@@ -40,6 +40,12 @@ public sealed class ScanRecord
     public string Kind { get; set; } = "";
     public List<string> ModIds { get; set; } = [];
 
+    /// <summary>Every mod ID that this file brings along, with the ones packed inside it.</summary>
+    public List<string> Gives { get; set; } = [];
+
+    /// <summary>The mod IDs it can't work without.</summary>
+    public List<string> Needs { get; set; } = [];
+
     // Theseus scanner
     public ReadState Read { get; set; }
     public string ReadProblem { get; set; } = "";
@@ -49,6 +55,9 @@ public sealed class ScanRecord
     public int CheckerScore { get; set; }
     public List<string> CheckerFound { get; set; } = [];
     public List<Flag> OwnFlags { get; set; } = [];
+
+    /// <summary>It matches malware that's already known, by its own servers, names or files.</summary>
+    public bool KnownMalware { get; set; }
 
     // VirusTotal
     public Answer VirusTotal { get; set; }
@@ -68,6 +77,9 @@ public sealed class ScanRecord
 
     /// <summary>Set when the user trusted this exact file: the flags it had that day.</summary>
     public Trust? Trusted { get; set; }
+
+    /// <summary>A copy to work on while something else may read this one.</summary>
+    public ScanRecord Copy() => (ScanRecord)MemberwiseClone();
 
     [JsonIgnore]
     public bool CameFromCurseForge => CurseForge == Answer.Known || Sites.IsCurseForge(SiteName);

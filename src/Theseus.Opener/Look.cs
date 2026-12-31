@@ -4,7 +4,9 @@ using Theseus.Opener.Rules;
 namespace Theseus.Opener;
 
 /// <summary>Everything the opener saw in one file.</summary>
-internal sealed record Report(string Kind, IReadOnlyList<ModId> Mods, string PackName, IReadOnlyList<Finding> Findings, string? Problem);
+/// <param name="Gives">The IDs of the mod and of every mod packed inside it.</param>
+/// <param name="Needs">The IDs of the mods it can't work without.</param>
+internal sealed record Report(string Kind, IReadOnlyList<ModId> Mods, IReadOnlyList<string> Gives, IReadOnlyList<string> Needs, string PackName, IReadOnlyList<Finding> Findings, string? Problem);
 
 /// <summary>Reads one file from start to end, once, with every rule watching.</summary>
 internal static class Look
@@ -17,6 +19,7 @@ internal static class Look
         var findings = new Findings();
         var library = new FakeLibrary();
         var mods = new List<ModId>();
+        var gives = new HashSet<string>(StringComparer.Ordinal);
         string? pack = null;
         Jar? top = null;
 
@@ -40,13 +43,17 @@ internal static class Look
             }
 
             library.Look(piece, null);
-            if (piece.Jar == top)
+            if (ModIds.Read(piece.Name, piece.Data) is { } mod)
             {
-                if (ModIds.Read(piece.Name, piece.Data) is { } mod)
+                gives.UnionWith([mod.Id, .. mod.AlsoCalled]);
+                if (piece.Jar == top)
                 {
                     mods.Add(mod);
                 }
+            }
 
+            if (piece.Jar == top)
+            {
                 pack ??= ModIds.ReadPack(piece.Name, piece.Data);
             }
 
@@ -68,6 +75,6 @@ internal static class Look
         walker.Walk(file, name);
         library.Finish(findings);
         string kind = pack is not null ? "modpack" : top is not null && ModIds.Files.Any(top.Entries.Contains) ? "mod" : "other";
-        return new Report(kind, mods, pack ?? "", findings.All, walker.Problem);
+        return new Report(kind, mods, [.. gives.Take(300)], [.. mods.SelectMany(m => m.Needs).Distinct().Where(n => !gives.Contains(n)).Take(100)], pack ?? "", findings.All, walker.Problem);
     }
 }

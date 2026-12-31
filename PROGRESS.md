@@ -6,7 +6,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | --- | --- | --- |
 | 1. Workshop | This project, the borrowed code, and a plain test window | **Passed**, December 31, 2026 (UTC) |
 | 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | **Passed**, December 31, 2026 (UTC) |
-| 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | Not started |
+| 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | Being tested on Windows |
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | Not started |
 | 5. New abilities | Update check, Mod DNA, rule trial | Not started |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | Not started |

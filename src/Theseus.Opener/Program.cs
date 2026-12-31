@@ -16,7 +16,7 @@ try
 {
     using var file = new FileStream(args[0], FileMode.Open, FileAccess.Read, FileShare.Read);
     var report = Look.At(file, "mod.jar");
-    answer = new { Ok = true, report.Kind, report.Mods, report.PackName, Findings = report.Findings.Take(20), report.Problem };
+    answer = new { Ok = true, report.Kind, report.Mods, report.Gives, report.Needs, report.PackName, Findings = report.Findings.Take(20), report.Problem };
 }
 catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException or UnauthorizedAccessException or IndexOutOfRangeException)
 {

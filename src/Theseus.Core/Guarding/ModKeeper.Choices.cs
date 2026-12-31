@@ -1,0 +1,418 @@
+using Theseus.Core.Scanning;
+
+namespace Theseus.Core.Guarding;
+
+/// <param name="Allowed">Minecraft may go on.</param>
+/// <param name="StillScanning">The new mods that aren't done yet.</param>
+/// <param name="TimeLeft">About how long that takes. Null when nobody can say.</param>
+/// <param name="FirstScan">It's the first scan after installing, so it's about every mod.</param>
+/// <param name="Loaded">The fingerprints of the mods that Minecraft is about to load.</param>
+public sealed record StartAnswer(bool Allowed, IReadOnlyList<string> StillScanning, TimeSpan? TimeLeft, bool FirstScan, IReadOnlyList<string> Loaded);
+
+// What the user can choose, what Minecraft may do, and what the user gets told.
+public sealed partial class ModKeeper
+{
+    /// <summary>"Use it anyway": trusts this exact file with the flags it has today, and lets it in.</summary>
+    public void UseAnyway(string sha256) => Choose(sha256, (mod, settings) =>
+    {
+        Trust(mod, settings);
+        foreach (var held in _held.All.Where(h => h.Sha256 == sha256))
+        {
+            held.KeptOut = false;
+        }
+    });
+
+    /// <summary>"Keep it out": it stays held and Theseus stops asking.</summary>
+    public void KeepOut(string sha256) => Choose(sha256, (mod, settings) =>
+    {
+        foreach (var place in Places(settings).Where(p => p.Mod == mod && p is { InMods: true, Held: null }))
+        {
+            HoldAt(place);
+        }
+
+        foreach (var held in _held.All.Where(h => h.Sha256 == sha256))
+        {
+            _held.KeepOut(held);
+        }
+    });
+
+    /// <summary>The answer to "Ask me first": lock it up now.</summary>
+    public void QuarantineNow(string sha256) => Choose(sha256, (mod, settings) =>
+    {
+        foreach (var place in Places(settings).Where(p => p.Mod == mod))
+        {
+            Secure(place, Decide(mod, settings));
+        }
+    });
+
+    /// <summary>"Delete the mod". The user chose it, so every copy goes, after checking that it's really the same file.</summary>
+    public void DeleteMod(string sha256) => Choose(sha256, (mod, settings) =>
+    {
+        foreach (var place in Places(settings).Where(p => p.Mod == mod))
+        {
+            using var file = ModFile.Open(place.Path, toMove: true);
+            if (file.Sha256() == sha256)
+            {
+                file.Delete();
+                _log("deleted " + mod.Record.Name);
+            }
+
+            Files.Remove(place.Path);
+            if (place.Held is { } held)
+            {
+                _held.Forget(held);
+            }
+        }
+    });
+
+    /// <summary>
+    /// "Use them for now", while VirusTotal doesn't answer: lets in the mods that the other two Scan Methods found nothing
+    /// wrong with. VirusTotal still gets asked about them.
+    /// </summary>
+    public void UseForNow()
+    {
+        lock (_gate)
+        {
+            var settings = _settings();
+            foreach (var mod in WaitingForVirusTotalOnly(settings))
+            {
+                mod.LetIn = true;
+            }
+
+            TakeBack("virustotal");
+            _changed = true;
+            Act(settings);
+            SaveIfChanged();
+        }
+
+        Wake();
+    }
+
+    /// <summary>Puts a mod back and trusts that exact file. Returns where it is.</summary>
+    public string Restore(string id)
+    {
+        lock (_gate)
+        {
+            var settings = _settings();
+            var locked = _quarantine.Find(id) ?? throw new FileNotFoundException("It isn't in Quarantine any more");
+            if (!Mods.TryGetValue(locked.Sha256, out var mod))
+            {
+                Mods[locked.Sha256] = mod = new KnownMod { Record = locked.Record ?? new ScanRecord { Sha256 = locked.Sha256, Name = locked.Name } };
+            }
+
+            var (trusted, accepted) = (mod.Record.Trusted, mod.Accepted);
+            Trust(mod, settings);
+            _memory.Save(); // before the file is back, or it would be caught again
+            try
+            {
+                string to = _quarantine.Restore(locked);
+                if (settings.ModsFolders.Concat(settings.DownloadFolders).Any(f => IsIn(to, f)))
+                {
+                    Remember(to, locked.Sha256);
+                }
+
+                Settled(locked.Sha256);
+                SaveIfChanged();
+                return to;
+            }
+            catch
+            {
+                (mod.Record.Trusted, mod.Accepted) = (trusted, accepted);
+                _memory.Save();
+                throw;
+            }
+        }
+    }
+
+    /// <summary>Deletes a mod from Quarantine for good.</summary>
+    public void Delete(string id)
+    {
+        lock (_gate)
+        {
+            if (_quarantine.Find(id) is { } locked)
+            {
+                _quarantine.Delete(locked);
+                Settled(locked.Sha256);
+                SaveIfChanged();
+            }
+        }
+    }
+
+    /// <summary>The names of the mods in the same folder that can't work without this one.</summary>
+    public IReadOnlyList<string> NeededBy(string sha256)
+    {
+        lock (_gate)
+        {
+            if (!Mods.TryGetValue(sha256, out var mod))
+            {
+                return [];
+            }
+
+            var folders = _quarantine.All.Where(q => q.Sha256 == sha256).Select(q => q.Original)
+                .Concat(_held.All.Where(h => h.Sha256 == sha256).Select(h => h.Original))
+                .Concat(Files.Where(f => f.Value.Sha256 == sha256).Select(f => f.Key)).Select(Path.GetDirectoryName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var others = Files.Where(f => f.Value.Sha256 != sha256 && folders.Contains(Path.GetDirectoryName(f.Key)) && Mods.ContainsKey(f.Value.Sha256)).Select(f => Mods[f.Value.Sha256].Record).ToList();
+            var missing = mod.Record.Gives.Except(others.SelectMany(o => o.Gives)).ToHashSet(StringComparer.Ordinal);
+            return [.. others.Where(o => o.Needs.Any(missing.Contains)).Select(o => o.Name).Distinct()];
+        }
+    }
+
+    private void Choose(string sha256, Action<KnownMod, GuardSettings> choice)
+    {
+        lock (_gate)
+        {
+            if (Mods.TryGetValue(sha256, out var mod))
+            {
+                var settings = _settings();
+                TakeBack(sha256);
+                choice(mod, settings);
+                _changed = true;
+                Act(settings);
+                SaveIfChanged();
+            }
+        }
+
+        Wake();
+    }
+
+    private void Trust(KnownMod mod, GuardSettings settings)
+    {
+        mod.Record.Trusted = Judge.TrustNow(mod.Record, settings.Scan, Now);
+        mod.Accepted = true;
+        mod.IsMod = true;
+        _changed = true;
+        _log("trusted " + mod.Record.Name);
+    }
+
+    // ---- Minecraft
+
+    /// <summary>The scanned mods folder that belongs to a game folder, or null when Theseus doesn't scan it.</summary>
+    public string? ModsFolderOf(string gameFolder)
+    {
+        string mods = ModFile.RealFolder(Path.Combine(gameFolder, "mods"));
+        return _settings().ModsFolders.FirstOrDefault(f => HeldMods.Same(ModFile.RealFolder(f), mods));
+    }
+
+    /// <summary>
+    /// Minecraft is about to load the mods in this folder. Makes sure each one is still the file that was scanned, and stops
+    /// the game while a new one is still being scanned.
+    /// </summary>
+    public StartAnswer MayStart(string modsFolder)
+    {
+        StartAnswer answer;
+        lock (_gate)
+        {
+            var settings = _settings();
+            Look(settings, modsFolder, readAll: true);
+            Act(settings);
+            var pending = StillScanningIn(modsFolder, settings);
+            bool comingIn = _unfinished.Any(f => IsIn(f, modsFolder));
+            string key = "game:" + modsFolder;
+            if (settings.BlockDuringScan && (pending.Count > 0 || comingIn))
+            {
+                var names = pending.Select(m => m.Record.Sha256).ToList();
+                Raise(key, NoticeKind.MinecraftStopped, names, modsFolder);
+                answer = new StartAnswer(false, names, TimeLeft(pending, settings), !_memory.Data.FirstScanDone && pending.Any(m => m.WasHereBefore), []);
+            }
+            else
+            {
+                TakeBack(key);
+                var loaded = LoadedIn(modsFolder);
+                foreach (string sha256 in loaded)
+                {
+                    Mods[sha256].Ran = Now;
+                }
+
+                _changed = true;
+                answer = new StartAnswer(true, [], TimeSpan.Zero, false, loaded);
+            }
+
+            SaveIfChanged();
+        }
+
+        Wake();
+        return answer;
+    }
+
+    /// <summary>Minecraft was already running when Theseus started.</summary>
+    public IReadOnlyList<string> AlreadyPlaying(string modsFolder, DateTime since)
+    {
+        lock (_gate)
+        {
+            Look(_settings(), modsFolder);
+            var loaded = LoadedIn(modsFolder);
+            foreach (string sha256 in loaded)
+            {
+                Mods[sha256].Ran = since;
+            }
+
+            _changed = true;
+            SaveIfChanged();
+            return loaded;
+        }
+    }
+
+    /// <summary>Minecraft closed, so mods that were in use can be secured now.</summary>
+    public void GameClosed()
+    {
+        lock (_gate)
+        {
+            _later.Clear();
+            _lookNow = true;
+        }
+
+        Wake();
+    }
+
+    /// <summary>"Play with this mod": lets the new mods in before their scans are done. The scans go on.</summary>
+    public void PlayWith(string modsFolder) => AboutToPlay(modsFolder, mod => mod.LetIn = true);
+
+    /// <summary>"Play without this mod": keeps the new mods held, and stops blocking Minecraft because of them.</summary>
+    public void PlayWithout(string modsFolder) => AboutToPlay(modsFolder, mod => mod.PlayWithout = !mod.WasHereBefore);
+
+    private void AboutToPlay(string modsFolder, Action<KnownMod> choice)
+    {
+        lock (_gate)
+        {
+            var settings = _settings();
+            foreach (var mod in StillScanningIn(modsFolder, settings))
+            {
+                choice(mod);
+            }
+
+            TakeBack("game:" + modsFolder);
+            _changed = true;
+            Act(settings);
+            SaveIfChanged();
+        }
+
+        Wake();
+    }
+
+    /// <summary>Which of these mods are dangerous, with how many engines flag them.</summary>
+    internal List<(KnownMod Mod, Decision Decision)> Dangerous(IEnumerable<string> loaded)
+    {
+        lock (_gate)
+        {
+            var settings = _settings();
+            return [.. loaded.Where(Mods.ContainsKey).Select(s => (Mods[s], Decide(Mods[s], settings))).Where(x => x.Item2.Outcome == Outcome.Quarantine)];
+        }
+    }
+
+    private List<string> LoadedIn(string modsFolder) =>
+        [.. Files.Where(f => f.Value.Sha256.Length > 0 && IsIn(f.Key, modsFolder) && Mods.ContainsKey(f.Value.Sha256)).Select(f => f.Value.Sha256).Distinct()];
+
+    private List<KnownMod> StillScanningIn(string modsFolder, GuardSettings settings) =>
+        [.. Places(settings).Where(p => p.InMods && IsIn(p.Path, modsFolder) && p.Held is not { KeptOut: true }).Select(p => p.Mod).Distinct()
+            .Where(m => m is { LetIn: false, PlayWithout: false, Accepted: false } && (!m.WasHereBefore || !_memory.Data.FirstScanDone) && StillScanning(Decide(m, settings), settings))];
+
+    // ---- what the user gets told
+
+    /// <summary>The user closed a notice.</summary>
+    public void CloseNotice(string key)
+    {
+        lock (_gate)
+        {
+            TakeBack(key);
+            SaveIfChanged();
+        }
+    }
+
+    private void TakeBack(string key) => _changed |= _memory.Data.Notices.RemoveAll(n => n.Key == key) > 0;
+
+    // The mod was restored or deleted, so there's nothing left to say about it.
+    private void Settled(string sha256)
+    {
+        TakeBack(sha256);
+        foreach (var notice in _memory.Data.Notices.Where(n => n.Mods.Remove(sha256) && n.Mods.Count == 0).ToList())
+        {
+            TakeBack(notice.Key);
+        }
+
+        _changed = true;
+    }
+
+    internal void Raise(string key, NoticeKind kind, IReadOnlyList<string> mods, string folder = "", bool whenMinecraftCloses = false)
+    {
+        lock (_gate)
+        {
+            var notice = new Notice { Key = key, Kind = kind, Mods = [.. mods], Folder = folder, When = Now, WhenMinecraftCloses = whenMinecraftCloses };
+            _memory.Data.Notices.RemoveAll(n => n.Key == key);
+            _memory.Data.Notices.Add(notice);
+            _changed = true;
+            _log($"notice: {kind}, {string.Join(", ", mods.Select(m => Mods.TryGetValue(m, out var known) ? known.Record.Name : "a mod"))}");
+            NoticeChanged?.Invoke(notice);
+        }
+    }
+
+    // Everything that was caught shares one notice for as long as the user leaves it open.
+    private void TellAboutQuarantine()
+    {
+        const string key = "dangerous";
+        var open = _memory.Data.Notices.Find(n => n.Key == key);
+        var secured = _quarantine.All.Where(q => q.Stage is QuarantineStage.Kept or QuarantineStage.Proved).ToList();
+        var untold = secured.Where(q => !q.Told).ToList();
+        bool waiting = secured.Any(q => q.Stage == QuarantineStage.Proved);
+        if (untold.Count == 0 && (open is null || open.WhenMinecraftCloses == waiting))
+        {
+            return;
+        }
+
+        var mods = (open?.Mods ?? []).Concat(untold.Select(q => q.Sha256)).Distinct().ToList();
+        foreach (string mod in mods)
+        {
+            TakeBack(mod); // this one takes its place
+        }
+
+        bool ran = open?.Kind == NoticeKind.DangerousRan || untold.Any(q => q.Ran);
+        Raise(key, ran ? NoticeKind.DangerousRan : NoticeKind.DangerousBlocked, mods, whenMinecraftCloses: waiting);
+        SaveIfChanged();
+        foreach (var mod in untold)
+        {
+            mod.Told = true;
+        }
+
+        _quarantine.Save();
+    }
+
+    private List<KnownMod> WaitingForVirusTotalOnly(GuardSettings settings) =>
+        [.. _held.All.Where(h => !h.KeptOut && Mods.ContainsKey(h.Sha256)).Select(h => Mods[h.Sha256]).Distinct()
+            .Where(m => !m.PlayWithout && Decide(m, settings) is { Outcome: Outcome.Waiting, Flags.Count: 0, WaitingFor: [ScanMethod.VirusTotal] })];
+
+    private void TellAboutVirusTotal(GuardSettings settings)
+    {
+        if (_askVirusTotal.DownSince is not { } since || !settings.Scan.UseVirusTotal)
+        {
+            TakeBack("virustotal");
+            TakeBack("key");
+            _toldAboutKey = _toldItsDown = false;
+            return;
+        }
+
+        if (_askVirusTotal.Trouble == Answer.BadKey && !_toldAboutKey)
+        {
+            _toldAboutKey = true;
+            Raise("key", NoticeKind.KeyStopped, []);
+        }
+
+        if (Now - since >= DownNotice && !_toldItsDown && WaitingForVirusTotalOnly(settings) is { Count: > 0 } held)
+        {
+            _toldItsDown = true;
+            Raise("virustotal", NoticeKind.VirusTotalDown, [.. held.Select(m => m.Record.Sha256)]);
+        }
+    }
+
+    private bool _toldAboutKey, _toldItsDown;
+
+    // "Ready to play" only comes after Minecraft was stopped for a scan.
+    private void FinishStopped(GuardSettings settings)
+    {
+        foreach (var stopped in _memory.Data.Notices.Where(n => n.Kind == NoticeKind.MinecraftStopped).ToList())
+        {
+            if (StillScanningIn(stopped.Folder, settings).Count == 0 && !_unfinished.Any(f => IsIn(f, stopped.Folder)))
+            {
+                Raise(stopped.Key, NoticeKind.ReadyToPlay, stopped.Mods, stopped.Folder);
+            }
+        }
+    }
+}

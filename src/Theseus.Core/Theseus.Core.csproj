@@ -3,4 +3,7 @@
     <RootNamespace>Theseus.Core</RootNamespace>
     <AssemblyName>Theseus.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Theseus.Tests" />
+  </ItemGroup>
 </Project>

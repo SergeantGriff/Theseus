@@ -65,11 +65,21 @@ public sealed class PrivateCopy : IDisposable
     }
 }
 
+/// <summary>Reads what's inside a mod. Only the mod opener does that, never the program that asks.</summary>
+public interface IModReader
+{
+    /// <summary>The Theseus scanner. Writes what it finds in the record.</summary>
+    void Read(PrivateCopy copy, ScanRecord record, CancellationToken stop = default);
+
+    /// <summary>Whether a file from Downloads is a mod or a modpack at all.</summary>
+    bool IsMod(PrivateCopy copy, CancellationToken stop = default);
+}
+
 /// <summary>
 /// The first Scan Method. Two programs read a private copy of the mod, each in a locked box: the mod checker, and Theseus's
 /// own rules. Nothing here ever opens the mod itself.
 /// </summary>
-public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
+public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) : IModReader
 {
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -84,7 +94,7 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
 
     private sealed record OpenerMod(string Loader, string Id, string Version, string Name);
 
-    private sealed record OpenerAnswer(bool Ok, string? Error, string? Kind, List<OpenerMod>? Mods, string? PackName, List<OpenerFinding>? Findings, string? Problem);
+    private sealed record OpenerAnswer(bool Ok, string? Error, string? Kind, List<OpenerMod>? Mods, List<string>? Gives, List<string>? Needs, string? PackName, List<OpenerFinding>? Findings, string? Problem);
 
     private sealed record CheckerFinding(string Id, string Tier, string Name);
 
@@ -94,6 +104,7 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
     public void Read(PrivateCopy copy, ScanRecord record, CancellationToken stop = default)
     {
         var flags = new List<Flag>();
+        record.KnownMalware = false;
         string? problem = ReadWithOwnRules(copy, record, flags, stop);
         problem = ReadWithChecker(copy, record, flags, stop) ?? problem;
         record.OwnFlags = flags;
@@ -105,13 +116,17 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
         }
     }
 
+    public bool IsMod(PrivateCopy copy, CancellationToken stop = default) =>
+        Ask<OpenerAnswer>(OwnRules(copy), stop, out _) is { Ok: true, Kind: "mod" or "modpack" };
+
+    private BoxJob OwnRules(PrivateCopy copy) => new(files.Opener, [.. files.OpenerStart, copy.File], copy.Folder)
+    {
+        Environment = Settings(("DOTNET_EnableDiagnostics", "0"), ("DOTNET_GCHeapHardLimit", "0x80000000"), ("DOTNET_gcServer", "0"))
+    };
+
     private string? ReadWithOwnRules(PrivateCopy copy, ScanRecord record, List<Flag> flags, CancellationToken stop)
     {
-        var job = new BoxJob(files.Opener, [.. files.OpenerStart, copy.File], copy.Folder)
-        {
-            Environment = Settings(("DOTNET_EnableDiagnostics", "0"), ("DOTNET_GCHeapHardLimit", "0x80000000"), ("DOTNET_gcServer", "0"))
-        };
-        if (Ask<OpenerAnswer>(job, stop, out string? problem) is not { } answer)
+        if (Ask<OpenerAnswer>(OwnRules(copy), stop, out string? problem) is not { } answer)
         {
             return problem;
         }
@@ -122,7 +137,10 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
         }
 
         record.Kind = answer.Kind ?? "";
-        record.ModIds = [.. (answer.Mods ?? []).Select(m => m.Id).Where(id => id.Length is > 0 and <= 100).Distinct().Take(20)];
+        record.ModIds = Ids((answer.Mods ?? []).Select(m => m.Id), 20);
+        record.Gives = Ids(answer.Gives, 300);
+        record.Needs = Ids(answer.Needs, 100);
+        record.KnownMalware |= (answer.Findings ?? []).Any(f => f is { Rule: "known-malware", Weight: Weight.Serious });
         flags.AddRange((answer.Findings ?? []).Select(f => new Flag(ScanMethod.TheseusScanner, f.Weight == Weight.Serious, f.Weight == Weight.Review, f.Topic, f.Text)));
         foreach (var finding in answer.Findings ?? [])
         {
@@ -154,6 +172,7 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
         record.CheckerScore = answer.Score;
         record.CheckerWhy = answer.Why ?? "";
         record.CheckerFound = [.. (answer.Found ?? []).Select(f => f.Name)];
+        record.KnownMalware |= (answer.Found ?? []).Any(f => f.Tier == "red" && f.Id.StartsWith("fam-", StringComparison.Ordinal)); // its rules for one known family
 
         var rating = CheckerRating.Read(answer.Level, answer.Label, answer.Incomplete, out bool surprise);
         if (surprise)
@@ -168,6 +187,8 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log)
 
         return rating == Rating.Unreadable ? "parts of it couldn't be read" : null;
     }
+
+    private static List<string> Ids(IEnumerable<string>? ids, int most) => [.. (ids ?? []).Where(id => id.Length is > 0 and <= 100).Distinct().Take(most)];
 
     private T? Ask<T>(BoxJob job, CancellationToken stop, out string? problem) where T : class
     {
