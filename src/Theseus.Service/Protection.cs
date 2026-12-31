@@ -171,7 +171,7 @@ public sealed class Protection : IDisposable
     // The very first time: works for whoever is at the PC, and scans Minecraft's mods folder and Downloads.
     private void ChooseFolders()
     {
-        if (!_place.Installed || (_settings.State.Owner.Length > 0 && _settings.Now.ModsFolders.Count + _settings.Now.DownloadFolders.Count > 0))
+        if (!_place.Installed || (_settings.State.FoldersChosen && (!_settings.WasReset || _settings.Now.ModsFolders.Count + _settings.Now.DownloadFolders.Count > 0)))
         {
             return;
         }
@@ -191,6 +191,8 @@ public sealed class Protection : IDisposable
         if (_user.Folder(UserSession.AppData) is { } appData && _user.Folder(UserSession.Downloads) is { } downloads)
         {
             _settings.Change(_settings.Now with { ModsFolders = [Path.Combine(appData, ".minecraft", "mods")], DownloadFolders = [downloads] });
+            _settings.State.FoldersChosen = true;
+            _settings.SaveState();
             _log.Write("scans Minecraft's mods folder and Downloads");
         }
     }

@@ -78,6 +78,9 @@ public sealed class SavedState
     /// <summary>The Windows number (SID) of the user it works for.</summary>
     public string Owner { get; set; } = "";
 
+    /// <summary>The folders to scan were found once. From then on the user decides, also when they remove every one.</summary>
+    public bool FoldersChosen { get; set; }
+
     /// <summary>The keys for VirusTotal and CurseForge, locked with this PC's own key.</summary>
     public Dictionary<string, string> Keys { get; set; } = [];
 

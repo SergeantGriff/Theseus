@@ -270,17 +270,15 @@ public sealed class SelfProtection(SelfProtectionRules rules) : IDisposable
     {
         lock (_gate)
         {
-            if (!IsOn)
-            {
-                return;
-            }
-
-            string wanted = rules.StartWithWindows() ? ServiceControl.Locked : ServiceControl.LockedButStartable;
             RepairService(Product.Service, ServiceFile);
             RepairService(Product.Guard, GuardFile);
             RepairStartLine();
-            ServiceControl.SetRights(Product.Service, wanted);
-            ServiceControl.SetRights(Product.Guard, wanted);
+            if (IsOn)
+            {
+                string wanted = rules.StartWithWindows() ? ServiceControl.Locked : ServiceControl.LockedButStartable;
+                ServiceControl.SetRights(Product.Service, wanted);
+                ServiceControl.SetRights(Product.Guard, wanted);
+            }
         }
     }
 

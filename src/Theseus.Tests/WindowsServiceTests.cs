@@ -104,8 +104,8 @@ internal static class WindowsServiceTests
     {
         Checks.Section("One start of the PC and the next");
         using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters");
-        string counted = $"{key?.GetValue("BootId")}";
-        Checks.That($"Windows counts its starts: this is number {Boot.Now}", Boot.Now != "0" && (counted.Length == 0 || counted == Boot.Now), counted);
+        int counted = key?.GetValue("BootId") as int? ?? 0; // some versions of Windows already keep the next one there
+        Checks.That($"Windows counts its starts: this is number {Boot.Now}", int.Parse(Boot.Now) is > 0 and var now && (counted == 0 || counted - now is 0 or 1), counted.ToString());
         Checks.That("only what began since then belongs to this one", Boot.IsThis(Boot.Now, DateTime.UtcNow) && !Boot.IsThis("0", DateTime.UtcNow) && !Boot.IsThis(Boot.Now, DateTime.UtcNow.AddDays(-400)) && !Boot.IsThis("", default));
     }
 
@@ -471,8 +471,13 @@ internal static class WindowsServiceTests
         await Task.Delay(6000);
         using (var service = new Protection(place))
         {
-            await Until(() => Told(NoticeKind.TurnedOff) is not null, 25);
-            var news = Told(NoticeKind.TurnedOff);
+            await Until(() => window.Connected, 15);
+            Notice? news = null;
+            for (int i = 0; i < 50 && news is null; i++, await Task.Delay(200))
+            {
+                news = (await window.Ask<Notice[]>(Commands.Notices))!.FirstOrDefault(n => n.Kind == NoticeKind.TurnedOff);
+            }
+
             Checks.That("when something stopped it, the user hears when, how long, by whom, and which mods changed", news is not null && news.Facts["By"] == "evil.exe" && news.Facts["StartedBy"] == "cmd.exe" && news.Facts["Mods"] == "good.jar" && int.Parse(news.Facts["Off"]) is >= 6 and < 60 && news.Facts.ContainsKey("At"),
                 (news is null ? "nothing" : string.Join(", ", news.Facts)) + " " + Log());
         }

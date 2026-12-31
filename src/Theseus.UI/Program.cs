@@ -27,7 +27,18 @@ internal static class Program
             return Approve(number).GetAwaiter().GetResult();
         }
 
-        bool hidden = args is ["--tray"];
+        try
+        {
+            return Show(hidden: args is ["--tray"]);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return 0; // one that was started as administrator is already running, and this one may not talk to it
+        }
+    }
+
+    private static int Show(bool hidden)
+    {
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Theseus.Show");
         using var one = new Mutex(false, @"Local\Theseus.Window");
         try

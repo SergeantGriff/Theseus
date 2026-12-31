@@ -190,7 +190,7 @@ Check 'if installing again fails halfway, the old copy comes back whole and runs
 if (-not (Test-Services)) { Show-Log 'again-halfway' }
 $code = Invoke-Setup $setup '/desktop' 'repair'
 Check 'one more install repairs it, and the desktop shortcut can be chosen' ($code -eq 0 -and (Test-Path $shortcut) -and (Test-Path 'C:\Users\Public\Desktop\Theseus.lnk') -and -not (Test-Path "$installDir.old") -and (Test-Services)) "code $code"
-$news = (Get-Content "$dataDir\memory.txt" | Select-Object -Skip 1 | ConvertFrom-Json).Notices
+$news = if (Test-Path "$dataDir\memory.txt") { (Get-Content "$dataDir\memory.txt" | Select-Object -Skip 1 | ConvertFrom-Json).Notices }   # there's no file while there's nothing to remember
 Check 'none of that looked like an attack to it' (@($news).Count -eq 0) "$($news | ConvertTo-Json -Compress -Depth 5)"
 
 # ---- 6. Uninstall with the exact command Windows Settings uses, while the window is open
