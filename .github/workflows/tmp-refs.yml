@@ -1,0 +1,24 @@
+name: Temporary
+on:
+  push:
+    branches: [tmp-window]
+permissions:
+  contents: read
+jobs:
+  refs:
+    runs-on: windows-2025
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: |
+          $all = Get-ChildItem "$env:ProgramFiles\dotnet\packs\Microsoft.WindowsDesktop.App.Ref", "$env:DOTNET_ROOT\packs\Microsoft.WindowsDesktop.App.Ref" -Directory -ErrorAction SilentlyContinue | Where-Object Name -like '10.*'
+          $all | ForEach-Object FullName
+          $ref = Join-Path $all[0].FullName 'ref\net10.0'
+          New-Item refs -ItemType Directory | Out-Null
+          foreach ($n in 'PresentationCore','PresentationFramework','WindowsBase','System.Xaml','System.Windows.Extensions','UIAutomationTypes','UIAutomationProvider','System.Drawing.Common','Microsoft.Win32.SystemEvents','System.Windows.Forms','System.Windows.Forms.Primitives') { Copy-Item "$ref\$n.dll" refs -ErrorAction SilentlyContinue }
+          Compress-Archive refs\* refs.zip -CompressionLevel Optimal
+          $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\refs.zip"))
+          "size $($t.Length)"
+          for ($i = 0; $i -lt $t.Length; $i += 8000) { "PICTURE refs.png $($t.Substring($i, [Math]::Min(8000, $t.Length - $i)))" }
