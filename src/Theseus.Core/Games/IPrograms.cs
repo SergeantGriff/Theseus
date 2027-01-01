@@ -14,6 +14,9 @@ public interface IProgram : IDisposable
 
     bool HasEnded { get; }
 
+    /// <summary>The number a program leaves behind when it ends: 0 when all went well. Null while it's running.</summary>
+    int? ExitCode { get; }
+
     /// <summary>Done when the program has ended.</summary>
     Task Ended { get; }
 

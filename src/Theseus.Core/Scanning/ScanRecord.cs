@@ -59,6 +59,9 @@ public sealed class ScanRecord
     /// <summary>It matches malware that's already known, by its own servers, names or files.</summary>
     public bool KnownMalware { get; set; }
 
+    /// <summary>Its name, as the mod itself says.</summary>
+    public string Title { get; set; } = "";
+
     /// <summary>Its version, as the mod itself says.</summary>
     public string Version { get; set; } = "";
 

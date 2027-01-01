@@ -37,6 +37,13 @@ public sealed partial class ModKeeper
             HoldAt(place);
         }
 
+        foreach (var update in Updates.Where(u => u.NewSha256 == sha256).ToList())
+        {
+            Skip(update);
+        }
+
+        SaveUpdates();
+
         foreach (var held in _held.All.Where(h => h.Sha256 == sha256))
         {
             _held.KeepOut(held);
@@ -218,6 +225,8 @@ public sealed partial class ModKeeper
         lock (_gate)
         {
             var settings = _settings();
+            _later.Remove("swap");
+            FinishSwap(); // one that a power cut stopped halfway
             Look(settings, modsFolder, readAll: true);
             Act(settings);
             var pending = StillScanningIn(modsFolder, settings);

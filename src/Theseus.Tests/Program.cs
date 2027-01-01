@@ -45,6 +45,16 @@ if (args is ["--pretend-pc", var folder, var job, var stopAt])
     return CrashTests.Inside(folder, job, stopAt);
 }
 
+if (args is ["--pretend-update", var pc, var which, var at])
+{
+    return UpdateTests.Inside(pc, which, at);
+}
+
+if (args is ["--pretend-restore", var played, var until])
+{
+    return BackupTests.Inside(played, until);
+}
+
 if (args.Contains("--updates"))
 {
     await RealUpdates.Run(25, 16);
@@ -83,6 +93,10 @@ try
     CodeShapeTests.Run();
     LearningTests.Run(holding);
     CrashTests.Run(holding);
+    UpdateTests.Run(holding);
+    SettingsReaderTests.Run();
+    SettingNamesTests.Run();
+    BackupTests.Run(holding);
     GameTests.Run(holding);
     await RealTimeTests.Run(holding);
     await ServiceTests.Run(holding);
@@ -111,6 +125,11 @@ try
         if (OperatingSystem.IsWindows())
         {
             BoxTests.Run(work, files);
+        }
+
+        if (args.Contains("--live"))
+        {
+            await UpdateTests.Live(work, new ModOpener(box, files, _ => { }));
         }
 
         if (Option("--fakes") is { } fakes)

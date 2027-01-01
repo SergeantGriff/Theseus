@@ -109,7 +109,13 @@ public enum NoticeKind
     SettingsReset,
 
     /// <summary>An update can do something that the version before couldn't. It's kept out until the user chooses.</summary>
-    NewAbility
+    NewAbility,
+
+    /// <summary>Mods have newer versions.</summary>
+    ModUpdates,
+
+    /// <summary>Settings are different after a crash.</summary>
+    SettingsChanged
 }
 
 /// <summary>

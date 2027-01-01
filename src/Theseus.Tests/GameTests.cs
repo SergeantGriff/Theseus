@@ -15,6 +15,7 @@ internal static class GameTests
         Finding(work);
         Blocking(work);
         Closing(work);
+        Ending(work);
         if (OperatingSystem.IsWindows())
         {
             WindowsGameTests.Run(work);
@@ -33,6 +34,8 @@ internal static class GameTests
         public string Folder => folder;
         public bool HasEnded => _ended.Task.IsCompleted;
         public Task Ended => _ended.Task;
+        public int Code { get; set; }
+        public int? ExitCode => HasEnded ? Code : null;
 
         public bool Pause()
         {
@@ -208,6 +211,80 @@ internal static class GameTests
             using var guard = Guard(pc, programs);
             Checks.That("Theseus was stopped while a game was paused: it goes on after the restart", game.Did.SequenceEqual(["resumed"]) && stranger.Did.Count == 0, string.Join(", ", game.Did));
             Checks.That("and a game that was already running is recognized", guard.Playing);
+        }
+    }
+
+    private static void Ending(string work)
+    {
+        Checks.Section("How Minecraft ended");
+        using var pc = new TestPc(work);
+        pc.Put("good.jar", Good);
+        pc.Run();
+        var programs = new PretendPrograms();
+        var ends = new List<GameEnd>();
+        int next = 100;
+        GameGuard Guard(string boot)
+        {
+            var guard = new GameGuard(pc.Keeper, programs, () => pc.Settings, pc.Data, MasterKey.Open(pc.Data), _ => { }, TimeSpan.FromMilliseconds(50), boot);
+            guard.Ended += ends.Add;
+            return guard;
+        }
+
+        PretendGame Play(GameGuard guard, bool closes = true)
+        {
+            var game = new PretendGame(++next, Command(Fabric, pc.Game), pc.Root) { ClosesWhenAsked = closes, Started = DateTime.UtcNow };
+            programs.All[game.Id] = game;
+            guard.JavaStarted(game.Id).Wait();
+            return game;
+        }
+
+        bool Last(bool crashed) => SpinWait.SpinUntil(() => ends.Count > 0, 5000) && ends is [var end] && end.Crashed == crashed && end.Folder == pc.Mods;
+        using (var guard = Guard("one"))
+        {
+            Play(guard).Quit();
+            Checks.That("closed normally", Last(false));
+            ends.Clear();
+            var bad = Play(guard);
+            bad.Code = 1;
+            bad.Quit();
+            Checks.That("it ended with an error number", Last(true));
+            ends.Clear();
+            var report = Play(guard);
+            string file = pc.Put("crash-2027.txt", "x", Path.Combine(pc.Game, "crash-reports"));
+            report.Quit();
+            Checks.That("it left a crash report", Last(true));
+            File.Delete(file);
+            ends.Clear();
+            var java = Play(guard);
+            file = pc.Put("hs_err_pid1.log", "x", pc.Game);
+            java.Quit();
+            Checks.That("Java itself crashed", Last(true));
+            File.Delete(file);
+            ends.Clear();
+            Play(guard, closes: false);
+            guard.CloseNow().Wait();
+            Checks.That("it was forced to close", Last(true));
+            ends.Clear();
+            Play(guard);
+            Checks.That("nothing ended while it's running", guard.EndedBefore.Count == 0 && ends.Count == 0);
+        }
+
+        programs.All.Clear();
+        using (var guard = Guard("one"))
+        {
+            Checks.That("it closed while Theseus was off", guard.EndedBefore is [{ Crashed: false }]);
+            Play(guard);
+        }
+
+        programs.All.Clear();
+        using (var guard = Guard("two"))
+        {
+            Checks.That("the PC went down while it was running", guard.EndedBefore is [{ Crashed: true }]);
+        }
+
+        using (var guard = Guard("two"))
+        {
+            Checks.That("and that's only said once", guard.EndedBefore.Count == 0);
         }
     }
 

@@ -1,6 +1,8 @@
 using Theseus.Core.Guarding;
 using Theseus.Core.Scanning;
 using Theseus.Core.Storage;
+using Theseus.Core.Updating;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Games;
 
@@ -10,7 +12,19 @@ public sealed record PausedGame(int Id, DateTime Started);
 public sealed class PausedList
 {
     public List<PausedGame> Games { get; set; } = [];
+
+    /// <summary>Games that are running. One that's still here after the PC went down was running when it happened.</summary>
+    public List<RunningGame> Running { get; set; } = [];
 }
+
+/// <param name="Folder">Its mods folder.</param>
+/// <param name="Boot">The start of Windows it runs in.</param>
+public sealed record RunningGame(int Id, DateTime Started, string Folder, string Boot);
+
+/// <summary>A game ended.</summary>
+/// <param name="Folder">Its mods folder.</param>
+/// <param name="Crashed">It didn't end the normal way.</param>
+public sealed record GameEnd(string Folder, bool Crashed);
 
 /// <summary>
 /// Blocks Minecraft while a new mod is still being scanned, and closes it when a mod that's running turns out to be malware.
@@ -27,6 +41,9 @@ public sealed class GameGuard : IDisposable
     private sealed record Game(IProgram Program, string Folder, IReadOnlyList<string> Loaded, HashSet<string> KnownAtStart)
     {
         public Task? Closing { get; set; }
+
+        /// <summary>It got no chance to save.</summary>
+        public bool Forced { get; set; }
     }
 
     private readonly ModKeeper _keeper;
@@ -37,11 +54,14 @@ public sealed class GameGuard : IDisposable
     private readonly TimeSpan _timeToClose;
     private readonly Lock _gate = new();
     private readonly List<Game> _games = [];
+    private readonly string _boot;
     private volatile bool _ended;
 
     /// <param name="timeToClose">Only tests change it.</param>
-    public GameGuard(ModKeeper keeper, IPrograms programs, Func<GuardSettings> settings, string dataFolder, MasterKey key, Action<string> log, TimeSpan? timeToClose = null)
+    /// <param name="boot">Which start of Windows this is.</param>
+    public GameGuard(ModKeeper keeper, IPrograms programs, Func<GuardSettings> settings, string dataFolder, MasterKey key, Action<string> log, TimeSpan? timeToClose = null, string boot = "")
     {
+        _boot = boot;
         _keeper = keeper;
         _programs = programs;
         _settings = settings;
@@ -53,6 +73,12 @@ public sealed class GameGuard : IDisposable
         keeper.Playing = () => Playing;
         keeper.Stepped += Check;
     }
+
+    /// <summary>A game ended, and whether it crashed.</summary>
+    public event Action<GameEnd>? Ended;
+
+    /// <summary>Games that ended while Theseus wasn't there to see it.</summary>
+    public IReadOnlyList<GameEnd> EndedBefore { get; private set; } = [];
 
     /// <summary>Minecraft is running with mods from a folder that Theseus scans.</summary>
     public bool Playing
@@ -148,6 +174,9 @@ public sealed class GameGuard : IDisposable
         lock (_gate)
         {
             _games.Add(game);
+            _paused.Data.Running.RemoveAll(r => r.Id == game.Program.Id);
+            _paused.Data.Running.Add(new RunningGame(game.Program.Id, game.Program.Started, game.Folder, _boot));
+            _paused.Save();
         }
 
         _ = game.Program.Ended.ContinueWith(_ => Closed(game), TaskScheduler.Default);
@@ -161,9 +190,14 @@ public sealed class GameGuard : IDisposable
             {
                 return;
             }
+
+            _paused.Data.Running.RemoveAll(r => r.Id == game.Program.Id && r.Started == game.Program.Started);
+            _paused.Save();
         }
 
-        _log("Minecraft closed");
+        bool crashed = game.Forced || game.Program.ExitCode is not (0 or null) || LeftCrash(game.Folder, game.Program.Started);
+        _log(crashed ? "Minecraft crashed or was forced to close" : "Minecraft closed");
+        Ended?.Invoke(new GameEnd(game.Folder, crashed));
         _keeper.GameClosed();
         if (game.Closing is null)
         {
@@ -232,6 +266,7 @@ public sealed class GameGuard : IDisposable
 
                 if (!game.Program.HasEnded)
                 {
+                    game.Forced = true;
                     game.Program.End();
                     _log("Minecraft was forced to close");
                 }
@@ -281,7 +316,26 @@ public sealed class GameGuard : IDisposable
         _paused.Save();
     }
 
-    // Games that were started before Theseus.
+    // Minecraft and Java both leave a file behind when they crash.
+    internal static bool LeftCrash(string modsFolder, DateTime since)
+    {
+        try
+        {
+            return UserRights.Run(() =>
+            {
+                string game = Swapper.GameOf(Path.Combine(modsFolder, "x"));
+                var reports = new DirectoryInfo(Path.Combine(game, "crash-reports"));
+                return (reports.Exists && reports.EnumerateFiles("crash-*.txt").Any(f => f.LastWriteTimeUtc >= since))
+                    || new DirectoryInfo(game).EnumerateFiles("hs_err_pid*.log").Any(f => f.LastWriteTimeUtc >= since);
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // Games that were started before Theseus, and ones that ended while it was off.
     private void FindRunning()
     {
         foreach (int id in _programs.RunningJava())
@@ -306,6 +360,18 @@ public sealed class GameGuard : IDisposable
             }
 
             program.Dispose();
+        }
+
+        lock (_gate)
+        {
+            var gone = _paused.Data.Running.Where(r => !_games.Exists(g => g.Program.Id == r.Id && g.Program.Started == r.Started)).ToList();
+            if (gone.Count > 0)
+            {
+                // The PC was started again in between, so the game went down with it. Otherwise only a crash file can tell.
+                EndedBefore = [.. gone.Select(r => new GameEnd(r.Folder, r.Boot != _boot || LeftCrash(r.Folder, r.Started)))];
+                _paused.Data.Running.RemoveAll(gone.Contains);
+                _paused.Save();
+            }
         }
     }
 

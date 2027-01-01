@@ -83,7 +83,7 @@ public sealed class UserSession : IDisposable
         return users;
     }
 
-    public static readonly Guid Downloads = new("374de290-123f-4565-9164-39c4925e467b"), AppData = new("3eb685db-65f9-4cf6-a03a-e3ef65729f3d");
+    public static readonly Guid Downloads = new("374de290-123f-4565-9164-39c4925e467b"), AppData = new("3eb685db-65f9-4cf6-a03a-e3ef65729f3d"), Profile = new("5e6c858f-0e22-4760-9afe-ea3317b67173");
 
     /// <summary>One of the user's own folders, wherever they moved it. Null when they aren't logged in.</summary>
     public string? Folder(Guid which)
@@ -97,6 +97,31 @@ public sealed class UserSession : IDisposable
         Marshal.FreeCoTaskMem(text);
         return path;
     }
+
+    /// <summary>What the user is called in Windows, so a file for someone else can leave it out. Empty when they aren't logged in.</summary>
+    public IReadOnlyList<string> Names()
+    {
+        if (Rights is not { } rights)
+        {
+            return [];
+        }
+
+        using var identity = new WindowsIdentity(rights.DangerousGetHandle());
+        string account = identity.Name[(identity.Name.IndexOf('\\') + 1)..], full = "";
+        if (NetUserGetInfo(null, account, 10, out IntPtr about) == 0)
+        {
+            full = Marshal.PtrToStringUni(Marshal.ReadIntPtr(about, 3 * IntPtr.Size)) ?? "";
+            _ = NetApiBufferFree(about);
+        }
+
+        return [.. new[] { account, full, Path.GetFileName(Folder(Profile)) ?? "" }.Concat(full.Split(' ')).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    [DllImport("netapi32.dll", CharSet = CharSet.Unicode)]
+    private static extern int NetUserGetInfo(string? server, string user, int level, out IntPtr about);
+
+    [DllImport("netapi32.dll")]
+    private static extern int NetApiBufferFree(IntPtr about);
 
     /// <summary>Starts a program on the user's desktop, with their rights. Null when they aren't logged in.</summary>
     public SafeProcessHandle? Start(string program, string words)

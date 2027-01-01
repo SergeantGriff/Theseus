@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using Theseus.Core.Storage;
 
 namespace Theseus.Core.Online;
 
@@ -15,10 +16,16 @@ public sealed class Web : IDisposable
 {
     public static readonly IReadOnlySet<string> Allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "www.virustotal.com", "api.modrinth.com", "api.curseforge.com", "api.github.com"
+        "www.virustotal.com", "api.modrinth.com", "api.curseforge.com", "api.github.com", Files
     };
 
+    /// <summary>Where Modrinth keeps its files. Updates come from there and from nowhere else.</summary>
+    public const string Files = "cdn.modrinth.com";
+
     private const int MostBytes = 8 << 20;
+
+    /// <summary>A website that stops in the middle of an answer doesn't keep Theseus waiting.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     private readonly HttpClient _client;
 
@@ -46,11 +53,7 @@ public sealed class Web : IDisposable
     /// <summary>Asks a question. <paramref name="json"/> makes it a question with a body. Neither ever contains a mod.</summary>
     public async Task<WebAnswer> Ask(Uri address, (string Name, string Value)? key = null, string? json = null, CancellationToken stop = default)
     {
-        if (address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || !Allowed.Contains(address.Host) || address.UserInfo.Length > 0)
-        {
-            throw new InvalidOperationException("Theseus doesn't talk to " + address.Host);
-        }
-
+        Check(address);
         using var question = new HttpRequestMessage(json is null ? HttpMethod.Get : HttpMethod.Post, address);
         if (key is { } k)
         {
@@ -70,7 +73,7 @@ public sealed class Web : IDisposable
             var all = new MemoryStream();
             var part = new byte[16384];
             int n;
-            while ((n = await stream.ReadAsync(part, stop).ConfigureAwait(false)) > 0)
+            while ((n = await Next(stream, part, stop).ConfigureAwait(false)) > 0)
             {
                 if (all.Length + n > MostBytes)
                 {
@@ -87,6 +90,61 @@ public sealed class Web : IDisposable
             CutOff = ex.InnerException is SocketException { SocketErrorCode: SocketError.AccessDenied };
             return new WebAnswer(0, "");
         }
+    }
+
+    /// <summary>Saves a file, and says whether all of it came. It's never more than the size it should have.</summary>
+    public async Task<bool> Download(Uri address, string to, long size, CancellationToken stop = default)
+    {
+        Check(address);
+        try
+        {
+            using var answer = await _client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+            CutOff = false;
+            if (answer.StatusCode != HttpStatusCode.OK)
+            {
+                return false;
+            }
+
+            using var stream = await answer.Content.ReadAsStreamAsync(stop).ConfigureAwait(false);
+            using var file = new FileStream(to, FileMode.Create, FileAccess.Write, FileShare.None);
+            var part = new byte[1 << 16];
+            long all = 0;
+            int n;
+            while ((n = await Next(stream, part, stop).ConfigureAwait(false)) > 0)
+            {
+                all += n;
+                if (all > size)
+                {
+                    return false;
+                }
+
+                file.Write(part, 0, n);
+                StopPoint.Pass("u-downloading");
+            }
+
+            file.Flush(flushToDisk: true);
+            return all == size;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !stop.IsCancellationRequested))
+        {
+            CutOff = ex.InnerException is SocketException { SocketErrorCode: SocketError.AccessDenied };
+            return false;
+        }
+    }
+
+    private static void Check(Uri address)
+    {
+        if (address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || !Allowed.Contains(address.Host) || address.UserInfo.Length > 0)
+        {
+            throw new InvalidOperationException("Theseus doesn't talk to " + address.Host);
+        }
+    }
+
+    private static async Task<int> Next(Stream from, byte[] part, CancellationToken stop)
+    {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        patience.CancelAfter(Patience);
+        return await from.ReadAsync(part, patience.Token).ConfigureAwait(false);
     }
 
     public void Dispose() => _client.Dispose();

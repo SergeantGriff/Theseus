@@ -24,6 +24,18 @@ public enum WhenDangerous
     JustTellMe
 }
 
+public enum AutoUpdate
+{
+    /// <summary>Theseus only shows which mods have updates.</summary>
+    Off,
+
+    /// <summary>Shows each update, and installs it when the user says so.</summary>
+    AskMeFirst,
+
+    /// <summary>Installs an update by itself, but only when every scan is clean.</summary>
+    Automatic
+}
+
 /// <summary>What Theseus does with mods and with Minecraft. The defaults protect without any setup.</summary>
 public sealed record GuardSettings
 {
@@ -37,6 +49,12 @@ public sealed record GuardSettings
 
     /// <summary>How long after its last scan a mod is asked about again. Null means never.</summary>
     public TimeSpan? RecheckAfter { get; init; } = TimeSpan.FromDays(7);
+
+    public AutoUpdate AutoUpdate { get; init; } = AutoUpdate.AskMeFirst;
+
+    /// <summary>How old an update has to be before Theseus brings it up, so other people find a bad one first.</summary>
+    public TimeSpan WaitBeforeUpdating { get; init; } = TimeSpan.FromDays(3);
+    public bool KeepOldVersions { get; init; } = true;
 
     public IReadOnlyList<string> ModsFolders { get; init; } = [];
     public IReadOnlyList<string> DownloadFolders { get; init; } = [];

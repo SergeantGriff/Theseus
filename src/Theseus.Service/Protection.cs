@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Win32.SafeHandles;
 using Theseus.Core;
+using Theseus.Core.Backups;
 using Theseus.Core.Games;
 using Theseus.Core.Guarding;
 using Theseus.Core.Online;
@@ -10,6 +11,7 @@ using Theseus.Core.Scanning;
 using Theseus.Core.Settings;
 using Theseus.Core.Storage;
 using Theseus.Core.Talk;
+using Theseus.Core.Updating;
 using Theseus.Core.Windows;
 
 namespace Theseus.Service;
@@ -54,6 +56,8 @@ public sealed class Protection : IDisposable
     private readonly Web _web;
     private readonly ModKeeper _keeper;
     private readonly GameGuard _games;
+    private readonly SettingsKeeper _copies;
+    private readonly Lock _copying = new();
     private readonly FolderWatch _folders;
     private readonly Firewall _firewall;
     private readonly ProgramFiles _files;
@@ -114,9 +118,11 @@ public sealed class Protection : IDisposable
         var virusTotal = new VirusTotal(_web, new SealedTable<VirusTotalUse>(Path.Combine(place.Data, "virustotal.txt"), _key.For("virustotal")), () => _settings.Key("VirusTotal"));
         var records = new ModRecords(_web, () => _settings.Key("CurseForge") is { Length: > 0 } key ? key : null);
         GuardSettings Guarding() => _settings.Now.ForGuarding();
-        _keeper = new ModKeeper(place.Data, _key, reader, virusTotal, records, Guarding, _log.Write);
+        _keeper = new ModKeeper(place.Data, _key, reader, virusTotal, records, Guarding, _log.Write, updates: new UpdateSource(_web, () => _settings.Key("CurseForge")));
+        _copies = new SettingsKeeper(Path.Combine(place.Data, "backups"), _key, OwnerOf, _log.Write);
         _keeper.NoticeChanged += n => Task.Run(() => _pipe?.Tell(Commands.NoticeEvent, n));
-        _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write);
+        _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write, boot: _boot);
+        _games.Ended += e => Task.Run(() => GameEnded(e));
         _folders = new FolderWatch(_keeper.LookNow);
         _keeper.Stepped += () => _folders.Watch(_settings.Now.ModsFolders, _settings.Now.DownloadFolders);
 
@@ -130,7 +136,7 @@ public sealed class Protection : IDisposable
             Also =
             [
                 ("Settings", _settings.Repair),
-                ("Theseus's records", () => _keeper.RepairLists() | _run.Repair())
+                ("Theseus's records", () => _keeper.RepairLists() | _run.Repair() | _copies.Repair())
             ],
             Changed = SomethingChanged,
             Log = _log.Write
@@ -292,6 +298,11 @@ public sealed class Protection : IDisposable
                     _log.Write($"Self-protection is on. It holds {_files.Count} files.");
                 }
 
+                foreach (var end in _games.EndedBefore)
+                {
+                    _ = Task.Run(() => GameEnded(end));
+                }
+
                 _ = Task.Run(() => Safely("telling about the last run", () => TellAboutLastRun(changed)));
             }
 
@@ -299,6 +310,11 @@ public sealed class Protection : IDisposable
             Safely("listening for Minecraft", ListenForJava);
             Safely("Firewall for Theseus", KeepFirewall);
             Safely("the internet", LookAtInternet);
+            if (UserRights.Available && !_games.Playing)
+            {
+                Safely("the game's settings", () => _copies.FinishRestore());
+            }
+
             if (_place.Installed)
             {
                 Safely("the folders", ChooseFolders);
@@ -310,6 +326,102 @@ public sealed class Protection : IDisposable
         {
             _looking.Exit();
         }
+    }
+
+    // ---- the settings of the games
+
+    private static string GameOf(string modsFolder) => Swapper.GameOf(Path.Combine(modsFolder, "x"));
+
+    // A mod in this game whose ID is the name of a settings file.
+    private SettingsOwner? OwnerOf(string game, string word) => _keeper.FindByName(Path.Combine(game, "mods"), word) is not { } mod ? null
+        : new SettingsOwner(mod.Record.ModIds[0], mod.Record.Title.Length > 0 ? mod.Record.Title : mod.Record.Name, () => _keeper.LanguageOf(mod.Path, mod.Record.Sha256));
+
+    private void GameEnded(GameEnd end) => Safely("the game's settings", () =>
+    {
+        string game = GameOf(end.Folder);
+        lock (_copying)
+        {
+            if (!end.Crashed)
+            {
+                _keeper.CloseNotice("settings:" + game);
+                if (_settings.Now.BackUpAutomatically)
+                {
+                    _copies.Save(game);
+                }
+
+                return;
+            }
+
+            if (_settings.Now.IfSettingsChanged == IfSettingsChanged.Off || _copies.Of(game).FirstOrDefault() is not { } last || _copies.Changes(last.Id) is not { Count: > 0 } changes)
+            {
+                return;
+            }
+
+            _log.Write($"{changes.Count} settings are different after a crash");
+            bool putBack = _settings.Now.IfSettingsChanged == IfSettingsChanged.Automatic && !_games.Playing;
+            if (putBack)
+            {
+                _copies.Restore(last.Id);
+            }
+
+            _keeper.Tell("settings:" + game, NoticeKind.SettingsChanged, new Dictionary<string, string>
+            {
+                ["Game"] = game,
+                ["Copy"] = last.Id,
+                ["Count"] = changes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Changes"] = string.Join("\n", changes.Take(50).Select(SettingsKeeper.InWords)),
+                ["PutBack"] = putBack ? "yes" : ""
+            });
+        }
+    });
+
+    private CopyAnswer About(SettingsCopy copy)
+    {
+        try
+        {
+            return new CopyAnswer(copy, _copies.Changes(copy.Id, named: false).Count);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return new CopyAnswer(copy, null);
+        }
+    }
+
+    private List<string> Games => [.. _settings.Now.ModsFolders.Select(GameOf).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    private void RestoreSettings(string id)
+    {
+        lock (_copying)
+        {
+            if (_games.Playing)
+            {
+                throw new InvalidOperationException("Close Minecraft first.");
+            }
+
+            _copies.Restore(id);
+            foreach (string game in Games)
+            {
+                _keeper.CloseNotice("settings:" + game);
+            }
+        }
+    }
+
+    // The newest crash of all the games.
+    private string MakeCrashPack()
+    {
+        string game = Games.MaxBy(CrashPack.LastCrash) ?? throw new InvalidOperationException("Theseus doesn't scan any mods folder yet.");
+        var copy = _copies.Of(game).FirstOrDefault();
+        IReadOnlyList<ChangedSetting> changes = [];
+        try
+        {
+            changes = copy is null ? [] : _copies.Changes(copy.Id);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _log.Write("the crash pack doesn't have the changed settings: " + ex.Message);
+        }
+
+        return CrashPack.Make(game, changes, _keeper.NamesIn(Path.Combine(game, "mods")), new CrashPack.Private { Names = [.. _user.Names(), Environment.UserName, Environment.MachineName] }, DateTime.UtcNow);
     }
 
     // Tried again at the next look, and written down once.
@@ -659,6 +771,34 @@ public sealed class Protection : IDisposable
             case Commands.PlayWithout:
                 _keeper.PlayWithout(Need<GameChoice>().Folder);
                 return true;
+            case Commands.PlayWithOld:
+                _keeper.UseOld(Need<GameChoice>().Folder);
+                return true;
+            case Commands.Updates:
+                return _keeper.ShowUpdates(u => Message.Pack(new UpdatesAnswer(u.Updates, u.Old, u.Checked)));
+            case Commands.CheckUpdates:
+                _keeper.CheckForUpdates();
+                return true;
+            case Commands.UpdateMods:
+                _keeper.UpdateMods(Need<UpdateChoice>().Paths);
+                return true;
+            case Commands.SkipUpdate:
+                Need<UpdateChoice>().Paths.ForEach(_keeper.SkipUpdate);
+                return true;
+            case Commands.GoBack:
+                _keeper.GoBack(Need<OldChoice>().Id);
+                return true;
+            case Commands.Backups:
+                return Games.SelectMany(_copies.Of).Select(About).ToArray();
+            case Commands.BackUpNow:
+                return Games.Select(g => _copies.Save(g)).Count(c => c is not null);
+            case Commands.RestoreSettings:
+                RestoreSettings(Need<CopyChoice>().Id);
+                return true;
+            case Commands.ChangedSettings:
+                return _copies.Changes(Need<CopyChoice>().Id);
+            case Commands.CrashPack:
+                return MakeCrashPack();
             case Commands.CloseGame:
                 _ = _games.CloseNow();
                 return true;

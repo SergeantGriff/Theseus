@@ -2,6 +2,7 @@ using Theseus.Core.Online;
 using Theseus.Core.Opening;
 using Theseus.Core.Scanning;
 using Theseus.Core.Storage;
+using Theseus.Core.Updating;
 using Theseus.Core.Windows;
 
 namespace Theseus.Core.Guarding;
@@ -56,7 +57,7 @@ public sealed partial class ModKeeper : IDisposable
     private DateTime _lastLook;
 
     public ModKeeper(string dataFolder, MasterKey key, IModReader reader, VirusTotal virusTotal, ModRecords records, Func<GuardSettings> settings,
-        Action<string> log, TimeProvider? clock = null)
+        Action<string> log, TimeProvider? clock = null, UpdateSource? updates = null)
     {
         _reader = reader;
         _virusTotal = virusTotal;
@@ -80,9 +81,9 @@ public sealed partial class ModKeeper : IDisposable
         _shapes = Path.Combine(dataFolder, "shapes");
         _shapesKey = key.For("shapes");
         Directory.CreateDirectory(_shapes);
-        foreach (string old in Directory.GetFiles(_shapes).Where(f => !_memory.Data.Mods.ContainsKey(Path.GetFileName(f))))
+        foreach (string shape in Directory.GetFiles(_shapes).Where(f => !_memory.Data.Mods.ContainsKey(Path.GetFileName(f))))
         {
-            File.Delete(old);
+            File.Delete(shape);
         }
 
         _onTrial = [.. _memory.Data.Trial.Keys];
@@ -90,6 +91,18 @@ public sealed partial class ModKeeper : IDisposable
         _filesAtStart = EveryFile();
         _foldersAtStart = [.. _memory.Data.KnownFolders];
         _quarantine = new Quarantine(Path.Combine(dataFolder, "quarantine"), key, log);
+        _source = updates;
+        _staged = Path.Combine(dataFolder, "updates");
+        string old = Path.Combine(dataFolder, "old");
+        Directory.CreateDirectory(old);
+        _updates = new SealedTable<UpdateList>(Path.Combine(dataFolder, "updates.txt"), key.For("updates"));
+        if (_updates.Problem is { } trouble)
+        {
+            log(trouble);
+        }
+
+        _swapper = new Swapper(_updates, old, log);
+        StartUpdates();
         EmptyWorkFolder();
         Recover();
     }
@@ -217,7 +230,7 @@ public sealed partial class ModKeeper : IDisposable
     {
         lock (_gate)
         {
-            return _memory.Repair() | _held.Repair() | _quarantine.Repair() | _dna.Repair();
+            return _memory.Repair() | _held.Repair() | _quarantine.Repair() | _dna.Repair() | _updates.Repair();
         }
     }
 
@@ -277,6 +290,7 @@ public sealed partial class ModKeeper : IDisposable
             }
 
             Act(settings);
+            KeepUpdated(settings);
             StartJobs(settings); // after a new mod is held, so nothing reads it while it's being renamed
             SaveIfChanged();
             return NextStep(settings);
@@ -659,7 +673,7 @@ public sealed partial class ModKeeper : IDisposable
 
     private bool IsWaiting(KnownMod mod, GuardSettings settings) => Decide(mod, settings).Outcome == Outcome.Waiting;
 
-    private bool HasPlace(KnownMod mod) => _held.All.Any(h => h.Sha256 == mod.Record.Sha256) || Files.Values.Any(f => f.Sha256 == mod.Record.Sha256);
+    private bool HasPlace(KnownMod mod) => IsKeptForUpdates(mod.Record.Sha256) || _held.All.Any(h => h.Sha256 == mod.Record.Sha256) || Files.Values.Any(f => f.Sha256 == mod.Record.Sha256);
 
     // Held mods whose record got lost in a power cut, and held files that something else took away.
     private void PickUpHeld()

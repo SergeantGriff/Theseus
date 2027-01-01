@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.Json;
+using Theseus.Core.Backups;
 using Theseus.Core.Guarding;
 using Theseus.Core.Online;
 using Theseus.Core.Protecting;
@@ -438,6 +439,20 @@ internal static class WindowsServiceTests
             Checks.That("while it's paused, nothing is touched", File.Exists(Path.Combine(mods, "second.jar")) && status is { Paused: true, PausedUntil: not null } && status.PausedUntil - DateTime.UtcNow < TimeSpan.FromMinutes(10), Log());
             await window.Ask<bool>(Commands.Resume);
             Checks.That("then it scans what came in", await Until(() => !File.Exists(Path.Combine(mods, "second.jar")), 20) && !(await window.Ask<StatusAnswer>(Commands.Status))!.Paused, Log());
+
+            File.WriteAllText(Path.Combine(root, "options.txt"), "renderDistance:24\nfov:0.0\n");
+            int saved = await window.Ask<int>(Commands.BackUpNow);
+            File.WriteAllText(Path.Combine(root, "options.txt"), "renderDistance:12\nfov:0.0\n");
+            var copies = await window.Ask<CopyAnswer[]>(Commands.Backups) ?? [];
+            bool counted = saved == 1 && copies is [{ Different: 1 }];
+            var changes = counted ? await window.Ask<ChangedSetting[]>(Commands.ChangedSettings, new CopyChoice(copies[0].Copy.Id)) ?? [] : [];
+            string pack = await window.Ask<string>(Commands.CrashPack) ?? "";
+            Checks.That("game settings are saved, and it says what's different now", counted && changes is [var one] && SettingsKeeper.InWords(one) == "Render distance, Minecraft, 24 to 12", $"{saved}, {copies.Length} {Log()}");
+            Checks.That("the crash pack comes through the channel, without the name of the user or the PC", pack.Contains("Render distance, Minecraft, 24 to 12") && !pack.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase) && !pack.Contains(Environment.MachineName, StringComparison.OrdinalIgnoreCase));
+            await window.Ask<bool>(Commands.RestoreSettings, new CopyChoice(copies[0].Copy.Id));
+            Checks.That("they're put back exactly", File.ReadAllText(Path.Combine(root, "options.txt")) == "renderDistance:24\nfov:0.0\n" && (await window.Ask<CopyAnswer[]>(Commands.Backups))!.Length == 2, Log());
+            await window.Ask<bool>(Commands.CheckUpdates);
+            Checks.That("it says which mod updates there are", await window.Ask<UpdatesAnswer>(Commands.Updates) is { Updates.Count: 0, Old.Count: 0 });
 
             Checks.That("only the installer can stop it", (await Fails(() => window.Ask<bool>(Commands.Stop))).Contains("Only the Theseus installer"));
             Checks.That("rubbish instead of a key is refused", (await Fails(() => window.Ask<bool>(Commands.SetKey, new KeyChoice("VirusTotal", "with a space")))).Length > 0 && (await Fails(() => window.Ask<bool>(Commands.SetKey, new KeyChoice("Elsewhere", "key")))).Length > 0);

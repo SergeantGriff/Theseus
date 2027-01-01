@@ -1,3 +1,4 @@
+using Theseus.Core.Backups;
 using Theseus.Core.Guarding;
 using Theseus.Core.Scanning;
 
@@ -32,6 +33,15 @@ public sealed record AppSettings
 
     // Mods
     public WhenDangerous WhenDangerous { get; init; } = WhenDangerous.Automatic;
+    public AutoUpdate AutoUpdate { get; init; } = AutoUpdate.AskMeFirst;
+
+    /// <summary>In days: 0, 1, 3, 7 or 14.</summary>
+    public int WaitBeforeUpdating { get; init => field = Math.Clamp(value, 0, 14); } = 3;
+    public bool KeepOldVersions { get; init; } = true;
+
+    // Backups
+    public bool BackUpAutomatically { get; init; } = true;
+    public IfSettingsChanged IfSettingsChanged { get; init; } = IfSettingsChanged.AskMeFirst;
 
     // Settings
     public bool StartWithWindows { get; init; } = true;
@@ -46,6 +56,9 @@ public sealed record AppSettings
         BlockDuringScan = BlockDuringScan,
         CloseAt = CloseAt,
         RecheckAfter = Recheck switch { Recheck.EveryDay => TimeSpan.FromDays(1), Recheck.EveryWeek => TimeSpan.FromDays(7), Recheck.EveryMonth => TimeSpan.FromDays(30), _ => null },
+        AutoUpdate = AutoUpdate,
+        WaitBeforeUpdating = TimeSpan.FromDays(WaitBeforeUpdating),
+        KeepOldVersions = KeepOldVersions,
         ModsFolders = ModsFolders,
         DownloadFolders = DownloadFolders
     };

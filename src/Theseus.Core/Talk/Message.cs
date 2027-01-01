@@ -65,6 +65,8 @@ public static class Commands
     public const string Quarantine = "quarantine", Restore = "quarantine.restore", DeleteForGood = "quarantine.delete";
     public const string PlayWith = "game.playWith", PlayWithout = "game.playWithout", CloseGame = "game.close";
     public const string FullScan = "scan.full", PauseScan = "scan.pause", StopScan = "scan.stop";
+    public const string Updates = "updates", CheckUpdates = "updates.check", UpdateMods = "updates.install", SkipUpdate = "updates.skip", GoBack = "updates.goBack", PlayWithOld = "game.playWithOld";
+    public const string Backups = "backups", BackUpNow = "backups.now", RestoreSettings = "backups.restore", ChangedSettings = "backups.changes", CrashPack = "crashPack";
     public const string Pause = "pause", Resume = "resume";
 
     /// <summary>Windows asked the user about a window that wants to lower the protection, and they said yes.</summary>
@@ -89,6 +91,20 @@ public sealed record GameChoice(string Folder);
 public sealed record KeyChoice(string Site, string Key);
 
 public sealed record NoticeChoice(string Key);
+
+/// <param name="Paths">The mods that get their new version.</param>
+public sealed record UpdateChoice(List<string> Paths);
+
+public sealed record OldChoice(string Id);
+
+/// <param name="Id">A saved copy of the settings.</param>
+public sealed record CopyChoice(string Id);
+
+/// <summary>Everything the Mods page shows about updates.</summary>
+public sealed record UpdatesAnswer(IReadOnlyList<Updating.ModUpdate> Updates, IReadOnlyList<Updating.OldVersion> Old, DateTime? Checked);
+
+/// <param name="Different">How many settings are different now. Null when the copy is damaged.</param>
+public sealed record CopyAnswer(Backups.SettingsCopy Copy, int? Different);
 
 /// <param name="On">True pauses the scan, false goes on.</param>
 public sealed record ScanPause(bool On);

@@ -7,12 +7,13 @@ namespace Theseus.Core.Scanning;
 public sealed record Fingerprint(string Sha256, string Sha512, uint CurseForge, long Size)
 {
     /// <summary>Copies a file and takes the fingerprints of exactly what was copied, in one go.</summary>
-    public static Fingerprint CopyAndTake(string from, string to)
+    /// <param name="own">It's in Theseus's own folder, which the user can't read.</param>
+    public static Fingerprint CopyAndTake(string from, string to, bool own = false)
     {
         using var a = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         using var b = IncrementalHash.CreateHash(HashAlgorithmName.SHA512);
         long size = 0, kept = 0;
-        using (var input = UserRights.Run(() => new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan)))
+        using (var input = own ? Open(from) : UserRights.Run(() => Open(from)))
         using (var output = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             var part = new byte[1 << 20];
@@ -29,6 +30,8 @@ public sealed record Fingerprint(string Sha256, string Sha512, uint CurseForge, 
 
         return new Fingerprint(Convert.ToHexStringLower(a.GetHashAndReset()), Convert.ToHexStringLower(b.GetHashAndReset()), Murmur(to, (uint)kept), size);
     }
+
+    private static FileStream Open(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 20, FileOptions.SequentialScan);
 
     public static string Sha256Of(string path)
     {

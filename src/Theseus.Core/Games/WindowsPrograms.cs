@@ -86,6 +86,7 @@ public sealed class WindowsPrograms : IPrograms
         public string CommandLine => FromStartSettings(0x70);
         public string Folder => FromStartSettings(0x38);
         public bool HasEnded => WaitForSingleObject(_handle, 0) == 0;
+        public int? ExitCode => HasEnded && GetExitCodeProcess(_handle, out int code) ? code : null;
         public Task Ended => _ended.Task;
 
         public bool Pause() => NtSuspendProcess(_handle) == 0;
@@ -132,6 +133,10 @@ public sealed class WindowsPrograms : IPrograms
     }
 
     private delegate bool EachWindow(IntPtr window, IntPtr extra);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetExitCodeProcess(SafeProcessHandle process, out int code);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int id);

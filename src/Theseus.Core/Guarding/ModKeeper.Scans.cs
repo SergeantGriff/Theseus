@@ -65,7 +65,7 @@ public sealed partial class ModKeeper
         Task[] jobs;
         lock (_gate)
         {
-            jobs = [.. new[] { _read.Job, _askVirusTotal.Job, _askModrinth.Job }.OfType<Task>()];
+            jobs = [.. new[] { _read.Job, _askVirusTotal.Job, _askModrinth.Job, _askUpdates.Job, _download.Job }.OfType<Task>()];
         }
 
         await Task.WhenAll(jobs).ConfigureAwait(false);
@@ -139,7 +139,7 @@ public sealed partial class ModKeeper
     {
         var here = Places(settings).GroupBy(p => p.Mod).Select(g => (Mod: g.Key, Path: (string?)g.First().Path, Turn: g.Key.OnTrial ? -1 : g.Any(p => p.Held is not null) ? 0 : g.Key.Rechecking ? 3 : g.Any(p => p.InMods) ? 1 : 2));
         var lockedUp = _quarantine.All.Select(q => q.Sha256).Distinct().Where(s => Mods.ContainsKey(s)).Select(s => (Mod: Mods[s], Path: (string?)null, Turn: 4));
-        return here.Concat(lockedUp).Where(x => !(FullScanPaused && x.Turn >= 3)).OrderBy(x => x.Turn).Select(x => (x.Mod, x.Path));
+        return here.Concat(lockedUp).Concat(UpdatesToScan().Select(u => (u.Mod, u.Path, u.Turn))).Where(x => !(FullScanPaused && x.Turn >= 3)).OrderBy(x => x.Turn).Select(x => (x.Mod, x.Path));
     }
 
     private static bool NeedsReading(KnownMod mod, GuardSettings settings) =>
@@ -226,7 +226,7 @@ public sealed partial class ModKeeper
 
     private DateTime? JobsWaitUntil(GuardSettings settings)
     {
-        var waiting = new[] { _askVirusTotal, _askModrinth, _read }.Where(l => !IsBusy(l) && l.NotBefore > Now).Select(l => l.NotBefore).ToList();
+        var waiting = new[] { _askVirusTotal, _askModrinth, _read, _askUpdates, _download }.Where(l => !IsBusy(l) && l.NotBefore > Now).Select(l => l.NotBefore).ToList();
         if (settings.RecheckAfter is { } after && Mods.Values.Where(m => m.Scanned is not null && !m.Rechecking).Select(m => m.Scanned + after).Min() is { } next && next > Now)
         {
             waiting.Add(next);
@@ -250,12 +250,13 @@ public sealed partial class ModKeeper
         var clock = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            if (ModFile.LinkOf(path) is not null)
+            bool own = IsStaged(path);
+            if (!own && ModFile.LinkOf(path) is not null)
             {
                 throw new LeadsElsewhereException(path);
             }
 
-            using var copy = PrivateCopy.Take(path, _work);
+            using var copy = PrivateCopy.Take(path, _work, own);
             if (copy.Print.Sha256 != record.Sha256)
             {
                 throw new FileNotFoundException("it isn't the same file any more");
@@ -325,14 +326,14 @@ public sealed partial class ModKeeper
 
                     SaveShapes(record);
                     to.LooksLike = LooksLike(record);
-                    (to.Version, to.Abilities, to.Libraries, to.Hosts) = (record.Version, record.Abilities, record.Libraries, record.Hosts);
+                    (to.Title, to.Version, to.Abilities, to.Libraries, to.Hosts) = (record.Title, record.Version, record.Abilities, record.Libraries, record.Hosts);
                     to.New = again ? to.New : FindNew(mod, record);
                 }
 
                 (to.Read, to.ReadProblem, to.Kind, to.ModIds, to.Gives, to.Needs) = (record.Read, record.ReadProblem, record.Kind, record.ModIds, record.Gives, record.Needs);
                 (to.CheckerLevel, to.CheckerLabel, to.CheckerWhy, to.CheckerScore, to.CheckerFound) = (record.CheckerLevel, record.CheckerLabel, record.CheckerWhy, record.CheckerScore, record.CheckerFound);
                 (to.OwnFlags, to.KnownMalware) = (record.OwnFlags, record.KnownMalware);
-                if (!again && (mod.WasHereBefore || mod.Accepted))
+                if (!again && !IsStaged(path) && (mod.WasHereBefore || mod.Accepted))
                 {
                     CompareUpdates(to);
                 }

@@ -37,13 +37,13 @@ public sealed class PrivateCopy : IDisposable
     /// <summary>The fingerprints of exactly what's in the copy, so nothing can be swapped between scanning and judging.</summary>
     public Fingerprint Print { get; }
 
-    public static PrivateCopy Take(string mod, string workFolder)
+    public static PrivateCopy Take(string mod, string workFolder, bool own = false)
     {
         string folder = Path.Combine(workFolder, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try
         {
-            return new PrivateCopy(folder, Fingerprint.CopyAndTake(mod, Path.Combine(folder, "mod.jar")));
+            return new PrivateCopy(folder, Fingerprint.CopyAndTake(mod, Path.Combine(folder, "mod.jar"), own));
         }
         catch
         {
@@ -73,6 +73,9 @@ public interface IModReader
 
     /// <summary>Whether a file from Downloads is a mod or a modpack at all.</summary>
     bool IsMod(PrivateCopy copy, CancellationToken stop = default);
+
+    /// <summary>The names in the mod's own English language file, for showing its settings. Empty when there are none.</summary>
+    IReadOnlyDictionary<string, string> Language(PrivateCopy copy, CancellationToken stop = default);
 
     /// <summary>Changes when the scanning rules do.</summary>
     string RulesVersion { get; }
@@ -137,7 +140,12 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
     public bool IsMod(PrivateCopy copy, CancellationToken stop = default) =>
         Ask<OpenerAnswer>(OwnRules(copy), stop, out _) is { Ok: true, Kind: "mod" or "modpack" };
 
-    private BoxJob OwnRules(PrivateCopy copy) => new(files.Opener, [.. files.OpenerStart, copy.File], copy.Folder)
+    private sealed record LanguageAnswer(bool Ok, Dictionary<string, string>? Language);
+
+    public IReadOnlyDictionary<string, string> Language(PrivateCopy copy, CancellationToken stop = default) =>
+        Ask<LanguageAnswer>(OwnRules(copy, "--language"), stop, out _) is { Ok: true, Language: { } names } ? names : new Dictionary<string, string>();
+
+    private BoxJob OwnRules(PrivateCopy copy, params string[] also) => new(files.Opener, [.. files.OpenerStart, .. also, copy.File], copy.Folder)
     {
         Environment = Settings(("DOTNET_EnableDiagnostics", "0"), ("DOTNET_GCHeapHardLimit", "0x80000000"), ("DOTNET_gcServer", "0"))
     };
@@ -160,6 +168,7 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
         record.Needs = Ids(answer.Needs, 100);
         record.KnownMalware |= (answer.Findings ?? []).Any(f => f is { Rule: "known-malware", Weight: Weight.Serious });
         flags.AddRange((answer.Findings ?? []).Select(f => new Flag(ScanMethod.TheseusScanner, f.Weight == Weight.Serious, f.Weight == Weight.Review, f.Topic, f.Text) { Rules = [f.Rule] }));
+        record.Title = answer.Mods is [var named, ..] && named.Name is { Length: > 0 and <= 100 } title ? title : "";
         record.Version = answer.Mods is [var first, ..] && first.Version.Length <= 100 ? first.Version : "";
         record.Abilities = Ids(answer.Abilities, 20);
         record.Libraries = [.. (answer.Libraries ?? []).Take(200)];

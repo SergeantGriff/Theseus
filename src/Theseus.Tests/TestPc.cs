@@ -26,6 +26,8 @@ internal sealed class PretendReader : IModReader
 
     public bool IsMod(PrivateCopy copy, CancellationToken stop = default) => !File.ReadAllText(copy.File).Contains("NOTAMOD");
 
+    public IReadOnlyDictionary<string, string> Language(PrivateCopy copy, CancellationToken stop = default) => new Dictionary<string, string>();
+
     public void Read(PrivateCopy copy, ScanRecord record, CancellationToken stop = default)
     {
         Go.Wait(stop);
@@ -92,6 +94,9 @@ internal sealed class TestPc : IDisposable
 
     /// <summary>Set before <see cref="Start"/>: time passes by itself, and <see cref="ModKeeper.Run"/> does the work.</summary>
     public bool RealTime { get; set; }
+
+    /// <summary>Set before <see cref="Start"/>: asks the real Modrinth.</summary>
+    public bool RealInternet { get; set; }
     public PretendClock Clock { get; } = new(new DateTimeOffset(2027, 1, 15, 12, 0, 0, TimeSpan.Zero));
     public List<string> Log { get; } = [];
     public List<Notice> Told { get; } = [];
@@ -106,14 +111,19 @@ internal sealed class TestPc : IDisposable
     public HashSet<string> NotOnModrinth { get; } = [];
     public List<string> Asked { get; } = [];
 
+    /// <summary>The versions of mods that are on the pretend Modrinth.</summary>
+    public PretendModrinth Modrinth { get; } = new();
+    public string? CurseForgeKey { get; set; }
+    public bool Playing { get; set; }
+
     public ModKeeper Start()
     {
         Keeper?.Dispose();
         var key = MasterKey.Open(Data);
-        var web = new Web(new PretendInternet(Answer));
+        var web = RealInternet ? new Web() : new Web(new PretendInternet(Answer));
         TimeProvider clock = RealTime ? TimeProvider.System : Clock;
         Keeper = new ModKeeper(Data, key, RealReader ?? Reader, new VirusTotal(web, new SealedTable<VirusTotalUse>(Path.Combine(Data, "vt.txt"), key.For("vt")), () => "k", clock),
-            new ModRecords(web, () => null, clock), () => Settings, l => { lock (Log) { Log.Add(l); } }, clock);
+            new ModRecords(web, () => null, clock), () => Settings, l => { lock (Log) { Log.Add(l); } }, clock, new Theseus.Core.Updating.UpdateSource(web, () => CurseForgeKey)) { Playing = () => Playing };
         Keeper.NoticeChanged += Told.Add;
         return Keeper;
     }
@@ -121,6 +131,11 @@ internal sealed class TestPc : IDisposable
     private (int, string) Answer(HttpRequestMessage question)
     {
         string address = question.RequestUri!.ToString(), last = question.RequestUri.Segments[^1];
+        if (Modrinth.Answer(question) is { } about)
+        {
+            return about;
+        }
+
         if (question.RequestUri.Host == "www.virustotal.com")
         {
             lock (Asked)
