@@ -31,7 +31,7 @@ internal static class ServiceOps
     public static bool Exist => Services.Any(s => ProgramOf(s.Name) is not null);
 
     /// <summary>Asks Theseus itself to stop.</summary>
-    public static bool AskToStop(SetupLog log) => AskHere("stop", null, log, 5)?.Contains("\"ok\":true") == true;
+    public static bool AskToStop(SetupLog log) => AskHere(Questions.Stop, null, log, 5)?.Contains("\"ok\":true") == true;
 
     /// <summary>
     /// Asks Theseus something, and returns its whole answer or null. It only listens to this program when it runs from the
@@ -113,7 +113,7 @@ internal static class ServiceOps
     {
         // Right after it starts, Theseus needs a moment before it listens.
         using var pipe = new NamedPipeClientStream(".", Channel, PipeDirection.InOut);
-        pipe.Connect(command == "stop" ? 5000 : 30000);
+        pipe.Connect(command == Questions.Stop ? 5000 : 30000);
         byte[] ask = Encoding.UTF8.GetBytes($"{{\"t\":\"req\",\"id\":1,\"cmd\":\"{command}\"{(json is null ? "" : ",\"data\":" + json)}}}");
         pipe.Write(BitConverter.GetBytes(ask.Length), 0, 4);
         pipe.Write(ask, 0, ask.Length);

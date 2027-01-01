@@ -87,7 +87,7 @@ internal sealed class UninstallWindow : SmallWindow, IResult
     // How many there are. When Theseus doesn't answer, the questions are asked without numbers.
     private async Task Count()
     {
-        string? answer = await Task.Run(() => ServiceOps.Ask(WindowsIntegration.InstallDir, "status", null, new SetupLog(), 5));
+        string? answer = await Task.Run(() => ServiceOps.Ask(WindowsIntegration.InstallDir, Questions.Status, null, new SetupLog(), 5));
         int? Number(string name) => answer is not null && Regex.Match(answer, $"\"{name}\":(\\d+)") is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
         (_state.Quarantine, _state.Held) = (Number("inQuarantine"), Number("held"));
         if (_state.Step == 0)

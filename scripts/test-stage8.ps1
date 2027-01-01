@@ -137,7 +137,7 @@ Copy-Item "$fakes\clean.jar" "$mods\clean.jar"
 [IO.File]::WriteAllText("$env:APPDATA\.minecraft\options.txt", "renderDistance:24`nfov:0.0`n")
 $defender = try { $null = Get-MpPreference -ErrorAction Stop; $true } catch { $false }
 $code = Invoke-Quiet $setup "/quiet /exception /log `"$work\install.log`""
-Check 'it installs, verifies every file, and passes its own test' ($code -eq 0 -and (Read-Log 'install') -match 'answered to setup: yes' -and (Read-Log 'install') -match 'answered to selftest: yes') "code $code $(Read-Log 'install')"
+Check 'it installs, verifies every file, and passes its own test' ($code -eq 0 -and (Read-Log 'install') -match 'answered to setup: yes' -and (Read-Log 'install') -match 'answered to test: yes') "code $code $(Read-Log 'install')"
 if ($defender) { Check "Windows' antivirus has the exception for its folder" ((Get-MpPreference).ExclusionPath -contains $installDir) "$((Get-MpPreference).ExclusionPath -join ', ') $(Read-Log 'install')" }
 else { Write-Host "NOTE  Windows' own antivirus isn't on this computer, so the exception couldn't be tested" }
 $key = 'not-a-real-key-0123456789'

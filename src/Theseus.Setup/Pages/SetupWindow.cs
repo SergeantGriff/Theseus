@@ -395,7 +395,7 @@ internal sealed class SetupWindow : Window, IResult
         IsEnabled = false;
         if (_scan)
         {
-            await Task.Run(() => ServiceOps.Ask(WindowsIntegration.InstallDir, "scan.full", null, _log, 10));
+            await Task.Run(() => ServiceOps.Ask(WindowsIntegration.InstallDir, Questions.FullScan, null, _log, 10));
         }
 
         if (_open)

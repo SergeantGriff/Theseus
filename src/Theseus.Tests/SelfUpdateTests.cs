@@ -106,6 +106,8 @@ internal static class SelfUpdateTests
         Checks.That("when the new one runs, there's nothing to say, and nothing stays behind", after.HowItWent() == "" && after.CleanUp() && !Directory.Exists(folder) && after.HowItWent() == "");
 
         Checks.Section("What the installer passes on");
+        Checks.That("it asks with the names that Theseus knows", (Questions.Stop, Questions.Setup, Questions.SelfTest, Questions.FullScan, Questions.Status, Questions.DeleteHeld)
+            == (Theseus.Core.Talk.Commands.Stop, Theseus.Core.Talk.Commands.Setup, Theseus.Core.Talk.Commands.SelfTest, Theseus.Core.Talk.Commands.FullScan, Theseus.Core.Talk.Commands.Status, Theseus.Core.Talk.Commands.DeleteHeld));
         var chosen = new SetupOptions { VirusTotalKey = "a\"b\\c", StartWithWindows = false };
         var read = Theseus.Core.Talk.Message.Unpack<Theseus.Core.Talk.SetupChoices>(System.Text.Json.JsonDocument.Parse(chosen.Json).RootElement);
         Checks.That("its choices arrive as they were made", read == new Theseus.Core.Talk.SetupChoices("a\"b\\c", "", false, true), chosen.Json);

@@ -3,6 +3,12 @@ using System.Linq;
 
 namespace Theseus.Setup.Engine;
 
+/// <summary>What the installer asks Theseus. A test compares these with the names that Theseus knows.</summary>
+internal static class Questions
+{
+    public const string Stop = "stop", Setup = "setup", SelfTest = "test", FullScan = "scan.full", Status = "status", DeleteHeld = "held.delete";
+}
+
 /// <summary>What was chosen before an install.</summary>
 internal sealed class SetupOptions
 {

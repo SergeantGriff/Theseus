@@ -106,7 +106,7 @@ internal sealed class SetupEngine
             if (!options.KeepSettings)
             {
                 step = "saving what you chose";
-                if (ServiceOps.Ask(dir, "setup", options.Json, _log, 20)?.Contains("\"ok\":true") != true)
+                if (ServiceOps.Ask(dir, Questions.Setup, options.Json, _log, 20)?.Contains("\"ok\":true") != true)
                 {
                     throw new InvalidOperationException("Theseus didn't take the choices.");
                 }
@@ -114,7 +114,7 @@ internal sealed class SetupEngine
 
             At(4);
             step = "testing it with a harmless fake mod";
-            string? test = ServiceOps.Ask(dir, "selftest", null, _log, 120);
+            string? test = ServiceOps.Ask(dir, Questions.SelfTest, null, _log, 120);
             if (test is null || !test.Contains("\"worked\":true") || test.Contains("\"worked\":false"))
             {
                 throw new InvalidOperationException("The test didn't pass: " + test);
@@ -255,7 +255,7 @@ internal sealed class SetupEngine
             string self = Assembly.GetExecutingAssembly().Location;
             RunsFromInside = self.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase);
 
-            if (options.DeleteHeld && ServiceOps.Ask(dir, "held.delete", null, _log, 60)?.Contains("\"ok\":true") != true)
+            if (options.DeleteHeld && ServiceOps.Ask(dir, Questions.DeleteHeld, null, _log, 60)?.Contains("\"ok\":true") != true)
             {
                 Left = "The held mods couldn't be deleted. They're still in your mods folder, switched off.";
             }
