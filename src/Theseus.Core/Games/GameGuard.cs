@@ -321,6 +321,7 @@ public sealed class GameGuard : IDisposable
     {
         try
         {
+            since -= TimeSpan.FromSeconds(1); // the time on a file can be a little behind the clock
             return UserRights.Run(() =>
             {
                 string game = Swapper.GameOf(Path.Combine(modsFolder, "x"));

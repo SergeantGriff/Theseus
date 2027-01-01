@@ -49,7 +49,7 @@ function Show-Logs([int]$Lines) {
 }
 
 function Get-Memory { (Read-Shared "$data\memory.txt") -split "`n", 2 | Select-Object -Last 1 | ConvertFrom-Json }
-$kinds = @{ KeyStopped = 10; MinecraftStopped = 11; ReadyToPlay = 12; TurnedOff = 14; Restarted = 15; Changed = 16; InternetCutOff = 17; SettingsReset = 18; DangerousBlocked = 0 }
+$kinds = @{ KeyStopped = 10; MinecraftStopped = 11; ReadyToPlay = 12; TurnedOff = 14; Restarted = 15; Changed = 16; InternetCutOff = 17; SettingsReset = 18; DangerousBlocked = 0; SettingsChanged = 21 }
 function Get-Notice([string]$Kind) { @((Get-Memory).Notices | Where-Object { $_.Kind -eq $kinds[$Kind] })[0] }
 function Wait-Notice([string]$Kind, [datetime]$After, [double]$Seconds, [string]$Says = '') {
     Wait-For $Seconds { $n = Get-Notice $Kind; if ($n -and ([datetime]$n.When).ToUniversalTime() -gt $After.ToUniversalTime().AddSeconds(-1) -and ($Says -eq '' -or ($n.Facts | ConvertTo-Json -Compress) -match $Says)) { $n } }
@@ -288,6 +288,7 @@ function Set-Off([string[]]$Changes) {
     $null = Wait-For 30 { (Get-Id Theseus) -eq 0 -and (Get-Id TheseusGuard) -eq 0 }
     & takeown.exe /f $data /r /a /d y | Out-Null
     & icacls.exe $data /grant '*S-1-5-32-544:(OI)(CI)F' /t /q | Out-Null
+    Remove-Item "$data\updates.txt*" # so it looks for mod updates right away, instead of tomorrow
     & dotnet $tests --set $data @Changes
     $worked = $LASTEXITCODE -eq 0 -and $code -eq 0
     & sc.exe start Theseus | Out-Null
@@ -330,6 +331,53 @@ $closed = Invoke-Quiet "$installDir\Theseus.exe" "--close-game $($g.Id)" 20
 Check 'closing it for the service works like its own X, so it saves the world' ($closed -eq 0 -and $g.WaitForExit(20000) -and (Test-Path "$env:APPDATA\.minecraft\saved.txt")) "code $closed"
 Stop-Job $watcher; Remove-Job $watcher -Force
 Check "the programs that open mods run as Windows' low account: $($openers.Keys -join ', ')" ($openers.Count -gt 0 -and -not ($openers.Keys | Where-Object { $_ -notmatch 'LOCAL SERVICE$' }))
+
+# ---- 11b. Game settings and a real mod update, by the installed service with the user's rights
+$config = "$env:APPDATA\.minecraft\config\lamp.json"
+$null = New-Item (Split-Path $config) -ItemType Directory -Force
+function Get-Copies { $text = Read-Shared "$data\backups\copies.txt"; if ($text) { @(($text -split "`n", 2)[1] | ConvertFrom-Json | ForEach-Object Copies) } else { @() } }
+function Wait-Game { Wait-For 30 { Test-Path "$env:APPDATA\.minecraft\window.txt" } }
+[IO.File]::WriteAllText($config, '{ "brightness": 24 }')
+$before = @(Get-Copies).Count
+$g = Start-Game; $null = $g.Handle; $null = Wait-Game
+$null = Invoke-Quiet "$installDir\Theseus.exe" "--close-game $($g.Id)" 20
+Check 'when Minecraft closes normally, its settings are saved' (Wait-For 30 { @(Get-Copies).Count -gt $before }) "$before, $(@(Get-Copies).Count)"
+$at = [datetime]::UtcNow
+$g = Start-Game; $null = $g.Handle; $null = Wait-Game
+[IO.File]::WriteAllText($config, '{ "brightness": 12 }')
+$g.Kill()
+Check 'after a crash, the user hears which settings are different' (Wait-Notice SettingsChanged $at 30 '24 to 12') "$((Get-Notice SettingsChanged) | ConvertTo-Json -Compress)"
+Check 'and nothing was put back without asking' ([IO.File]::ReadAllText($config) -eq '{ "brightness": 12 }')
+
+$ok = $false
+try {
+    $all = Invoke-RestMethod 'https://api.modrinth.com/v2/project/sodium/version?loaders=["fabric"]&game_versions=["1.21.1"]' -UserAgent 'SergeantGriff/Theseus-tests'
+    $oldest = ($all | Where-Object version_type -eq 'release' | Sort-Object { [datetime]$_.date_published })[0].files[0]
+    Invoke-WebRequest $oldest.url -OutFile "$work\sodium.jar" -UserAgent 'SergeantGriff/Theseus-tests'
+    $ok = $true
+} catch { Write-Host "NOTE  Modrinth does not answer today, so the real update was not tested: $_" }
+if ($ok) {
+    $null = New-Item "$env:APPDATA\.minecraft\logs" -ItemType Directory -Force
+    [IO.File]::WriteAllText("$env:APPDATA\.minecraft\logs\latest.log", 'Loading Minecraft 1.21.1 with Fabric Loader 0.16.9')
+    Copy-Item "$work\sodium.jar" "$mods\$($oldest.filename)"
+    $hash = (Get-FileHash "$work\sodium.jar").Hash.ToLower()
+    $null = Wait-For 90 { (Get-Memory).Mods.$hash.Accepted }
+}
+Check 'Automatic is on for the next part' (Set-Off 'AutoUpdate=2', 'IfSettingsChanged=2')
+if ($ok) {
+    $done = Wait-For 240 { -not (Test-Path "$mods\$($oldest.filename)") -and @(Get-ChildItem "$mods\*sodium*.jar").Count -eq 1 }
+    $now = @(Get-ChildItem "$mods\*sodium*").Name -join ', '
+    Check "a real mod is updated by itself, from $($oldest.filename) to $now" ($done -and $now -notmatch 'disabled') "$((Read-Shared "$data\updates.txt"))"
+    $saved = @(Get-ChildItem "$data\old\*.jar")
+    Check 'the old version is saved, byte for byte' ($saved.Count -eq 1 -and (Get-FileHash $saved[0]).Hash.ToLower() -eq $hash)
+    Check 'the new one belongs to the user, like the mods they put there themselves' ((Get-Acl (Get-ChildItem "$mods\*sodium*.jar")[0]).Owner -match "$env:USERNAME|Administrators") "$((Get-Acl (Get-ChildItem "$mods\*sodium*.jar")[0]).Owner)"
+}
+$at = [datetime]::UtcNow
+$null = Wait-For 30 { Test-Running }
+$g = Start-Game; $null = $g.Handle; $null = Wait-Game
+[IO.File]::WriteAllText($config, '{ "brightness": 7 }')
+$g.Kill()
+Check 'with Automatic, settings from before a crash come back by themselves, exactly' (Wait-For 30 { [IO.File]::ReadAllText($config) -eq '{ "brightness": 24 }' }) "$([IO.File]::ReadAllText($config)) $((Get-Notice SettingsChanged) | ConvertTo-Json -Compress)"
 
 # ---- 12. What it costs while nothing happens
 Start-Sleep -Seconds 15

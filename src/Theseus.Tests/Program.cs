@@ -129,7 +129,10 @@ try
 
         if (args.Contains("--live"))
         {
-            await UpdateTests.Live(work, new ModOpener(box, files, _ => { }));
+            string live = Path.Combine(work, "live");
+            Directory.CreateDirectory(live);
+            await UpdateTests.Live(live, new ModOpener(box, files, _ => { }));
+            Directory.Delete(live, true);
         }
 
         if (Option("--fakes") is { } fakes)

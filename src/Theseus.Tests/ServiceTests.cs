@@ -24,7 +24,7 @@ internal static class ServiceTests
         foreach (string change in changes)
         {
             string[] parts = change.Split('=');
-            all[parts[0]] = bool.Parse(parts[1]);
+            all[parts[0]] = int.TryParse(parts[1], out int number) ? number : bool.Parse(parts[1]);
         }
 
         store.Change(System.Text.Json.JsonSerializer.Deserialize<AppSettings>(all)!);
