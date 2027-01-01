@@ -200,7 +200,7 @@ internal static class Ui
         var button = new PixelButton
         {
             Content = new TextBlock { Text = text, Foreground = gold ? Look.OnAccent : Look.ButtonText, FontFamily = Look.Main, FontSize = Look.Size(18), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
-            Fill = gold ? Look.Accent : Look.Button, MinHeight = height, Padding = Pad(x, 0), VerticalAlignment = VerticalAlignment.Center
+            Fill = gold ? Look.Accent : Look.Button, MinHeight = height, Padding = Pad(x, 4), VerticalAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(button, text);
         button.Click += (_, _) => click();

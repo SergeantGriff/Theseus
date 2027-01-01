@@ -93,7 +93,7 @@ internal static class Program
         else
         {
             if (!quiet && Native.MessageBoxW(IntPtr.Zero,
-                    "Theseus is unfinished. This is only for testing. It scans mods and moves dangerous ones to Quarantine, but it has no pages yet.\n\nInstall it?",
+                    "Theseus is unfinished. This is only for testing. It scans mods and moves dangerous ones to Quarantine, and its installer isn't finished yet.\n\nInstall it?",
                     "Theseus", YesNo | Information | SecondButton) != 6)
             {
                 return Cancelled;
@@ -105,7 +105,7 @@ internal static class Program
 
         string? saved = done && logPath is null ? null : log.Save(logPath);
         int code = done
-            ? Say(quiet, uninstall || payload is null ? "Theseus was removed." : "Theseus was installed. Its test window is in the Start menu.", Information, Ok)
+            ? Say(quiet, uninstall || payload is null ? "Theseus was removed." : "Theseus was installed. It's in the Start menu.", Information, Ok)
             : Say(quiet, "That didn't work." + (saved is null ? "" : " What happened is in " + saved), Warning, Failed);
         if (done && engine.RunsFromInside)
         {

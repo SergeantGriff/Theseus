@@ -310,6 +310,62 @@ $locked = Wait-For 20 { $l = @(Get-ChildItem "$data\quarantine\*.locked"); if ($
 Check 'both are locked up in Quarantine, in a form that cannot run' ($locked.Count -eq 2 -and -not ($locked | Where-Object { [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($_.FullName)).Contains('PK') -and [IO.File]::ReadAllBytes($_.FullName)[0] -eq 0x50 }))
 Check 'the user hears it' (Get-Notice DangerousBlocked)
 
+# ---- The notification, the window and the tray, with the real service behind them
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Tray { [StructLayout(LayoutKind.Sequential)] struct Id { public int Size; public IntPtr Window; public int Number; public Guid Item; } [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Rt, B; } [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id i, out R r); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, int m, IntPtr a, IntPtr b); public static int Look() { var i = new Id { Window = FindWindowW(null, "Theseus tray"), Number = 1 }; i.Size = Marshal.SizeOf(i); R r; return Shell_NotifyIconGetRect(ref i, out r); } public static void RightClick() { PostMessageW(FindWindowW(null, "Theseus tray"), 0x8001, IntPtr.Zero, (IntPtr)0x1007B); } }'
+$desktop = [Windows.Automation.AutomationElement]::RootElement
+function Find-Window([string]$Name) { @($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
+function Find-Named($In, [string]$Name) { @($In.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
+function Press($In, [string]$Name) {
+    $b = Wait-For 10 { Find-Named $In $Name }
+    if (-not $b) { Write-Host "      there's no $Name"; return $false }
+    $pattern = $null
+    if ($b.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
+    elseif ($b.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) { $pattern.Toggle() }
+    else { Write-Host "      $Name can't be pressed"; return $false }
+    return $true
+}
+function Show-Names($In) { if ($In) { (@($In.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join '|') } else { 'no window' } }
+function Save-Screen([string]$Name) {
+    $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
+    [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+    $picture.Save("$work\$Name.png")
+    $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$work\$Name.png"))
+    for ($i = 0; $i -lt $text.Length; $i += 4000) { Write-Host "PICTURE $Name.png $($text.Substring($i, [Math]::Min(4000, $text.Length - $i)))" }
+}
+$card = Wait-For 20 { Find-Window '^Dangerous mods? blocked$' }
+Check 'and sees it, in a notification' $card "$(@($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join '|')"
+Check 'the shield is by the clock' ([Tray]::Look() -eq 0) "code $([Tray]::Look())"
+Start-Sleep -Seconds 1
+Save-Screen 'notification'
+if ($card) {
+    Check 'Details shows more, and Open Quarantine opens that page' ((Press $card '^Details$') -and (Wait-For 10 { Find-Named $card 'What Theseus did' }) -and (Press $card '^Open Quarantine$')) (Show-Names $card)
+    $window = Wait-For 20 { Find-Window '^Theseus$' }
+    Check 'both mods are on it' ($window -and (Wait-For 15 { Find-Named $window '^Mods in Quarantine are secured' }) -and (Wait-For 10 { Find-Named $window '^Mods, 2 in Quarantine$' })) (Show-Names $window)
+    Save-Screen 'quarantine'
+    $wrong = foreach ($page in @('Dashboard', "You're|ran$"), @('Scan', '^Full scan$'), @('Protection', '^Strictness$'), @('Mods', '^Auto update$'), @('Backups', '^Saved copies$'), @('History', '^Scans and actions'), @('Performance', '^Usage history$'), @('Settings', '^Appearance$')) {
+        if (-not ((Press $window "^$($page[0])(,|$)") -and (Wait-For 15 { Find-Named $window $page[1] }))) { "$($page[0]): $(Show-Names $window)" }
+    }
+    Check 'every page opens with real answers' (-not $wrong) ($wrong -join '; ')
+    Check 'a switch in Settings reaches the service' ((Press $window '^Sound$') -and (Wait-For 10 { (Read-Shared "$data\settings.txt") -match '(?im)sound"?\s*[=:]\s*false' })) (Read-Shared "$data\settings.txt")
+    $opened = (Press $window '^Built from and licenses$') -and (Press $window "^Theseus's own license$")
+    $text = Wait-For 10 {
+        $box = @($desktop.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Document))) + $desktop.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Edit))))
+        foreach ($b in $box) { $p = $null; if ($b.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$p) -and $p.Current.Value -match 'GNU GENERAL PUBLIC') { $b; break } }
+    }
+    Check 'Built from opens, and so does the license' ($opened -and $text) (Show-Names $window)
+    if ($text) { [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep -Milliseconds 500 }
+    $open = Find-Window '^Theseus$'; if ($open) { $window = $open }
+    Check 'Run test makes a fake bad mod, and the service catches it' ((Press $window '^Protection$') -and (Press $window '^Run test$') -and (Wait-For 60 { Find-Named $window 'recognized as dangerous' }) -and -not (Find-Named $window 'didn.t|failed|Failed')) (Show-Names $window)
+    Check 'a full scan started from the page finishes' ((Press $window '^Scan$') -and (Press $window '^Start full scan$') -and (Wait-For 120 { Find-Named $window '^Finished$' })) (Show-Names $window)
+    Save-Screen 'scan'
+    [Tray]::RightClick()
+    $menu = Wait-For 10 { Find-Window '^Theseus menu$' }
+    Save-Screen 'tray'
+    Check 'the tray menu opens, and Close window closes the window while Theseus goes on' ($menu -and (Press $menu '^Close window') -and (Wait-For 10 { -not (Find-Window '^Theseus$') }) -and (Get-Tray) -and (Test-Running)) (Show-Names $menu)
+}
+
 # Another mod, so its content is new. A game that starts at the same moment has to wait.
 $game = Join-Path $work 'game'
 $java = & dotnet $tests --fake-game $game

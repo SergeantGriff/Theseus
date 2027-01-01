@@ -1,4 +1,4 @@
-# Stage 1's test: install Theseus on this Windows computer, open its test window, break the install on purpose, and remove it.
+# Stage 1's test: install Theseus on this Windows computer, open its window, break the install on purpose, and remove it.
 # Since stage 4 it also looks after the two Windows services.
 # Only for a test computer. It needs administrator rights and scripts/build.ps1 to have run first.
 param([string]$Pictures = 'artifacts/pictures')
@@ -144,9 +144,7 @@ if ($p) {
     $window = [Windows.Automation.AutomationElement]::FromHandle($handle)
     $texts = $window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
     Check 'its title is Theseus' ($window.Current.Name -eq 'Theseus') "it is '$($window.Current.Name)'"
-    Check 'it says that it is a test window' (($texts -join '|') -match "This is a test window\. The pages come later\.") ($texts -join '|')
-    Check 'it hears from the service' (($texts -join '|') -match "You're protected\. 0 in Quarantine, 0 held\.") ($texts -join '|')
-    Check 'it shows its version' (($texts -join '|') -match 'Version \d+\.\d+\.\d+, unfinished') ($texts -join '|')
+    Check 'it hears from the service, and says what is missing' (($texts -join '|') -match "You're not fully protected" -and ($texts -join '|') -match 'VirusTotal needs your key') ($texts -join '|')
     $null = [W]::SetWindowPos($handle, [IntPtr](-1), 0, 0, 0, 0, 0x43)
     $null = [W]::SetForegroundWindow($handle)
     Start-Sleep -Seconds 1
@@ -167,7 +165,7 @@ if ($p) {
     $seen = @{}
     for ($x = 0; $x -lt $picture.Width; $x += 3) { for ($y = 0; $y -lt $picture.Height; $y += 3) { $seen[$picture.GetPixel($x, $y).ToArgb() -band 0xFFFFFF]++ } }
     $all = ($seen.Values | Measure-Object -Sum).Sum
-    Check 'the window is really drawn on the screen, in the right color' ($seen[0x1B1D24] -gt $all * 0.5 -and $seen.Count -gt 20) "background $([int](100 * $seen[0x1B1D24] / $all))%, $($seen.Count) colors"
+    Check 'the window is really drawn on the screen, in the right color' ($seen[0x1B1D24] -gt $all * 0.25 -and $seen.Count -gt 20) "background $([int](100 * $seen[0x1B1D24] / $all))%, $($seen.Count) colors"
     $p.Refresh()
     Check 'it keeps running and answering' (-not $p.HasExited -and $p.Responding)
     $null = $p.CloseMainWindow()
