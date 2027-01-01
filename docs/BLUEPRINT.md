@@ -632,3 +632,16 @@ The builder adds small fixes to this table as they happen.
 | 5 | Mod DNA was tested on a mod's own code. Malware can hide in a mod packed inside an empty one. | A mod with almost no code of its own is known by what's inside it. |
 | 5 | "Until it's been reviewed" didn't say how a rule trial ends. | The user decides about each mod that the rule flagged: use it anyway, or Quarantine. When none is left, or the next version of the rules is right again, the rule counts fully. |
 | 5 | The scanning rules come with a new version of Theseus, so the trial needs a start. | Theseus notices that its scanning files changed, and reads the user's mods with the new rules before any new mod. |
+| 6 | Fabric API is needed by nearly every mod, so one bad update would stop all of them. | A mod that more than 5 others need gets updated by itself first. The ones that need it only follow when that worked. |
+| 6 | "Passes every scan" would stop every update of a mod that already has a weak flag. | When the user clicks Update, a weak flag that the old version has too doesn't stop it. Anything new does. "Automatic" still needs every scan to be clean. |
+| 6 | VirusTotal has often never seen a new version. | That isn't clean enough for "Automatic", so Theseus asks instead. |
+| 6 | The blueprint doesn't say how Theseus knows the Minecraft version and the loader. | From the game's own log. If most mods don't agree with that, the mods themselves say it. If that isn't clear either, Theseus doesn't offer updates, because a wrong one could break the game. |
+| 6 | An author can mark a version as finished on Modrinth and still call it a beta. | What's marked on Modrinth counts. |
+| 6 | An update can need a mod that isn't there, or leave out something that another mod needs. | It's stopped, and Theseus says which mod it is. |
+| 6 | After going back, "Automatic" would install the same update again the next day. | That version never comes by itself again. The Update button still works. |
+| 6 | "Use my old version" didn't say what happens to the new one. | It stays in the folder, disabled, and Theseus stops asking about it. |
+| 6 | The blueprint doesn't say how often Theseus looks for mod updates. | Once a day, and whenever the user asks. |
+| 6 | "Settings restore exactly" didn't say what happens to settings files that came later. | Every saved file comes back byte for byte. Files that came later stay, because they can belong to a new mod. |
+| 6 | Minecraft also changes some of its options by itself, such as the last server. | Those don't count as changed settings. |
+| 6 | "Theseus closed normally" and "crashed" have a case in between: Theseus had to force Minecraft to close. | That counts as a crash, because the game couldn't save. |
+| 6 | Some settings files only make sense to their own mod. | Each one counts as one change. |

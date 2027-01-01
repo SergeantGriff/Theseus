@@ -9,7 +9,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | **Passed**, December 31, 2026 (UTC) |
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | **Passed**, December 31, 2026 (UTC) |
 | 5. New abilities | Update check, Mod DNA, rule trial | **Passed**, January 1, 2027 (UTC), with one number higher than planned |
-| 6. Updates and backups | Mod updates, old versions, game settings, crash pack | Not started |
+| 6. Updates and backups | Mod updates, old versions, game settings, crash pack | **Passed**, January 1, 2027 (UTC) |
 | 7. Pages and notifications | Every page, notification, small window and the tray | Not started |
 | 8. Installer | Install, update, repair, uninstall | Not started |
 | 9. Full test | Everything together | Not started |
@@ -158,6 +158,33 @@ Tested on both Windows computers: 523 of 523 checks, 34 of 34 when installing an
 - `ModKeeper.Learning.cs` has all three. `NoticeKind.NewAbility` carries what its notification needs in `Notice.Facts`: Version, Before, New, Connects and Libraries.
 - Stage 6 can use `ScanRecord.New` for a downloaded update before it's swapped in.
 
+## Stage 6: what was proved
+
+Tested on both Windows computers, with the same results on both: 667 of 667 checks, 34 of 34 when installing and removing, and 67 of 67 with the installed Theseus, which includes the attacks. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53103178757)
+
+- **All 29 update checks pass on Windows.** They cover a good update, a malicious one, downloads that are cut off or changed on the way, a different mod under the same name, 12 sneaky file names, and a power cut at 9 points with the same and with another file name. Besides those points, the power was also cut at every single step of an update. There was never more than one version that Minecraft could load, and it always ended with exactly one.
+- **A real update works.** The installed service found a newer Sodium on the real Modrinth, downloaded it, scanned it in the locked box, saved the old version and swapped it in, all by itself. In another test, Sodium and Iris, which need each other, were updated together and went back together.
+- **Settings restore exactly**, byte for byte, also when the power goes out at any step. The settings from before a restore are saved first. A damaged copy is never used.
+- **After a crash**, Theseus says which settings are different, in plain words, and "Automatic" puts them back. It recognizes an error number, a crash report, a crash of Java itself, and a PC that went down.
+- **The crash pack** leaves out names, logins, IDs, mail addresses, server names and addresses, and keeps what explains the crash.
+- Finding updates, mods that need each other, "Automatic", "Go back to the last version" and "Use my old version" are tested with pretend mods.
+
+**What failed on the way:** clicking Update again on a mod whose new file had a forbidden name would have accepted that name. The update tests caught it. Two checks on Windows failed because of the tests themselves: a file's time was slightly behind the clock, and a test left a folder behind.
+
+**Not tested:**
+
+- An update check on CurseForge. It needs the owner's key. A mod from CurseForge only gets a link to its page.
+- A crash report from a real Minecraft crash, and real settings files of a big modpack. The test game is a small imitation. That's for stage 9.
+- Whether a mod still works after an update. Theseus checks the Minecraft version, the loader and which mods are needed, but not which exact versions of those.
+
+**Who did what:** Claude wrote the updates, the swap, the old versions, the settings copies and the crash pack. Grok 4.7 wrote `SettingNames.cs` with its tests, and the tests in `SettingsReaderTests.cs`. Its reader for settings files passed those tests, but a crafted file could keep it busy for minutes, so Claude wrote a shorter one. Qwen4 35B reviewed the swap. Of its two findings, one was meant to be that way and the other can't happen. Workers never had access to this project or to private files.
+
+**For the next stages:**
+
+- `Commands` in `Message.cs` has everything the Mods and Backups pages need: updates, going back, copies, changes and the crash pack. The new notices are `ModUpdates` (Facts: Mods) and `SettingsChanged` (Facts: Game, Copy, Count, Changes, PutBack).
+- `ModKeeper.OldOf` says whether the block window can show "Use my old version".
+- The settings for this stage are in `AppSettings`. The two switches for notifications come with the other ones in stage 7.
+
 ## For whoever continues
 
 1. Read `docs/BLUEPRINT.md`, `docs/BUILDER-NOTES.md` and `docs/drawings/` first. The blueprint decides how Theseus behaves, the drawings decide how it looks and what it says.
@@ -169,4 +196,4 @@ Tested on both Windows computers: 523 of 523 checks, 34 of 34 when installing an
 
 7. `scripts/build_fakes.py` builds the harmless fake bad mods. `Theseus.Tests --mods FOLDER` compares a private folder of real mods with the tested version, and `--hold FOLDER` holds and releases copies of them. Neither prints their names.
 
-**Not in this project:** the owner's own mods. Stages 5 and 6 need them again. Ask the owner first, copy them from the PC read-only, and add their file names to the private word list.
+**Not in this project:** the owner's own mods. Stage 9 needs them again. Ask the owner first, copy them from the PC read-only, and add their file names to the private word list.
