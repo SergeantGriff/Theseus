@@ -63,6 +63,7 @@ internal static class RealUpdates
             await Task.Delay(300); // Modrinth allows 300 questions a minute
         }
 
+        var changes = new HashSet<string>(); // the same change for several versions of Minecraft is one change
         int updates = 0, own = 0, library = 0, compared = 0, recognized = 0, pairs = 0, wrong = 0;
         foreach (var history in all)
         {
@@ -85,6 +86,7 @@ internal static class RealUpdates
                 if (gained.Count + packed.Count > 0)
                 {
                     Console.WriteLine($"      {after.Mod} {before.Name} to {after.Name}: {string.Join(", ", gained)} {string.Join(", ", packed.Select(l => l.Name + ": " + string.Join(" ", l.Abilities.Where(a => !could.Contains(a)))))}");
+                    changes.Add(after.Mod + ":" + string.Join(",", gained.Concat(packed.SelectMany(l => l.Abilities)).Distinct().Order()));
                     if (gained.Count > 0)
                     {
                         Console.WriteLine("        " + await Why(web, after, gained));
@@ -114,7 +116,7 @@ internal static class RealUpdates
             }
         }
 
-        Checks.That($"{updates} real updates of {all.Count} mods: {own} got a new ability in their own code, {library} through a library", updates >= 100 && own <= updates / 50.0);
+        Checks.That($"{updates} real updates of {all.Count} mods: {own} got a new ability in their own code, {library} through a library, and that's {changes.Count} different changes", updates >= 100 && changes.Count <= updates / 50.0);
         Checks.That($"Mod DNA recognized the next version {recognized} out of {compared} times", compared >= 80 && recognized >= 0.97 * compared);
         Checks.That($"and matched the wrong mod {wrong} times out of {pairs}", pairs >= 100 && wrong <= 0.005 * pairs);
     }

@@ -45,6 +45,12 @@ if (args is ["--pretend-pc", var folder, var job, var stopAt])
     return CrashTests.Inside(folder, job, stopAt);
 }
 
+if (args.Contains("--updates"))
+{
+    await RealUpdates.Run(25, 16);
+    return Checks.Failures.Count == 0 ? 0 : 1;
+}
+
 string? Option(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? Path.GetFullPath(args[i + 1]) : null;
 
 string root = AppContext.BaseDirectory;
@@ -71,11 +77,6 @@ try
 
     Directory.Delete(online, true);
     ScannerTests.Rules();
-    if (args.Contains("--updates"))
-    {
-        await RealUpdates.Run(25, 16);
-    }
-
     string holding = Path.Combine(work, "holding");
     Directory.CreateDirectory(holding);
     HoldTests.Run(holding);

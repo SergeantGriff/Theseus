@@ -8,7 +8,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | 2. Scanner | The three Scan Methods, the extra patterns, and how a mod is judged | **Passed**, December 31, 2026 (UTC) |
 | 3. Holding and Quarantine | Hold, release, quarantine, restore, block, close | **Passed**, December 31, 2026 (UTC) |
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | **Passed**, December 31, 2026 (UTC) |
-| 5. New abilities | Update check, Mod DNA, rule trial | Not started |
+| 5. New abilities | Update check, Mod DNA, rule trial | **Passed**, January 1, 2027 (UTC), with one number higher than planned |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | Not started |
 | 7. Pages and notifications | Every page, notification, small window and the tray | Not started |
 | 8. Installer | Install, update, repair, uninstall | Not started |
@@ -130,6 +130,33 @@ Also proved:
 - `src/Theseus.Service/Protection.cs` puts everything together. A new ability gets started there, and the window reaches it through `Commands` in `src/Theseus.Core/Talk/Message.cs`. Anything that lowers the protection goes in `Protection.NeedsApproval` or `AppSettings.Lowers`.
 - The user's files are only touched through `UserRights.Run`.
 - Stage 7 draws the notices. What each one says is in `Notice.Facts`.
+
+## Stage 5: what was proved
+
+Tested on both Windows computers: 523 of 523 checks, 34 of 34 when installing and removing, and 59 of 59 attacks. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53088509367). The numbers on real updates come from [a separate check](https://github.com/SergeantGriff/Theseus/actions/workflows/real-updates.yml) on the 25 most downloaded mods on Modrinth.
+
+| | Research | Now |
+| --- | --- | --- |
+| Harmless updates that got a new ability | 1 of 183 | **9 of 203**, which are 3 different changes |
+| Planted harmful code that shows a new ability | 90.9% | 91.4% |
+| Mod DNA recognizes the next version | 143 of 144 | 203 of 203 |
+| Mod DNA matches the wrong mod | 3 of 6,364 | 4 of 7,802 on private mods, 1 of 600 on public ones |
+
+- **The first number is higher than planned.** All nine were looked at, and all nine are real new abilities, not mistakes in the rules. One mod (JEI) packed in a search library that can open connections, for 6 versions of Minecraft. Iris loads a Windows graphics file, and ModernFix looks in the folder where apps keep their settings. The user gets asked about those. Hiding them would hide malware that does the same.
+- The code shapes are exactly the same as the research script's on every mod that could be compared. The abilities differ only where the blueprint's table says so.
+- Scanning real mods gives the same ratings as before.
+- The rule trial, the holding of updates and the learning are tested with pretend mods.
+
+**What failed on the way:** a mod with a second new rule against it could have left the rule trial. An update that finished its scans before the old version was read, during the very first scan, wasn't compared. Trusting a mod could clear the warning of another one with the same name. All fixed.
+
+**Not tested:** real malware that arrives as an update, and a real change of the scanning rules between two versions of Theseus.
+
+**Who did what:** Claude planned it, wrote the update check, the rule trial and the connection with Quarantine, and checked everything. Grok 4.7 wrote `CodeShape.cs` and the cases in `CodeShapeTests.cs`. Claude made both smaller and closed a hole where a crafted mod could fill the memory. Qwen4 35B reviewed `ModKeeper.Learning.cs` and found two of the three mistakes above. Workers never had access to this project or to private files.
+
+**For the next stages:**
+
+- `ModKeeper.Learning.cs` has all three. `NoticeKind.NewAbility` carries what its notification needs in `Notice.Facts`: Version, Before, New, Connects and Libraries.
+- Stage 6 can use `ScanRecord.New` for a downloaded update before it's swapped in.
 
 ## For whoever continues
 
