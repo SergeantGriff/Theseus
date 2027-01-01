@@ -83,6 +83,29 @@ public sealed partial class ModKeeper
         }
     });
 
+    /// <summary>Before Theseus is uninstalled: deletes the held mods, and never a copy that isn't held.</summary>
+    public void DeleteHeld()
+    {
+        foreach (string sha256 in Show((_, held, _) => held.All.Select(h => h.Sha256).Distinct().ToList()))
+        {
+            Choose(sha256, (mod, settings) =>
+            {
+                foreach (var place in Places(settings).Where(p => p.Mod == mod && p.Held is not null))
+                {
+                    using var file = ModFile.Open(place.Path, toMove: true);
+                    if (file.Sha256() == sha256)
+                    {
+                        file.Delete();
+                        _log("deleted the held mod " + mod.Record.Name);
+                    }
+
+                    Files.Remove(place.Path);
+                    _held.Forget(place.Held!);
+                }
+            });
+        }
+    }
+
     /// <summary>
     /// "Use them for now", while VirusTotal doesn't answer: lets in the mods that the other two Scan Methods found nothing
     /// wrong with. VirusTotal still gets asked about them.

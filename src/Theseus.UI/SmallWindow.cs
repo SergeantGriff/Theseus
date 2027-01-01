@@ -11,7 +11,7 @@ namespace Theseus.UI;
 /// <summary>A small window with the shield, a question and its answers. It looks like a notification, and Escape closes it.</summary>
 internal class SmallWindow : Window
 {
-    private readonly string _title;
+    private string _title;
     private readonly Brush? _bar;
     private readonly Func<Action, IEnumerable<UIElement?>> _inside;
     private readonly double _titleSize;
@@ -45,6 +45,13 @@ internal class SmallWindow : Window
             }
         };
         Draw();
+    }
+
+    /// <summary>The same window goes on with something else.</summary>
+    protected void Rename(string title)
+    {
+        Title = _title = title;
+        AutomationProperties.SetName(this, title);
     }
 
     /// <summary>Draws it again, for when a choice in it changes what it says.</summary>

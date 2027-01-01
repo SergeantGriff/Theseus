@@ -358,7 +358,7 @@ internal static class WindowsServiceTests
             Directory.CreateDirectory(folder);
         }
 
-        bool elevated = false;
+        bool elevated = false, ran = false;
         List<Notice> told = [];
         Notice? Told(NoticeKind kind)
         {
@@ -370,7 +370,7 @@ internal static class WindowsServiceTests
 
         var place = new Place
         {
-            Programs = Here, Data = data, Channel = name, AlsoTrusted = [Me], Reader = new PretendReader(), IsElevated = _ => elevated,
+            Programs = Here, Data = data, Channel = name, AlsoTrusted = [Me], Reader = new PretendReader(), IsElevated = _ => elevated, RunInstaller = (_, _) => ran = true,
             Internet = new PretendInternet(_ => (200, "{\"project_id\":\"Known1\",\"published\":\"2020-01-01T00:00:00Z\",\"downloads\":100000}"))
         };
         using var window = new PipeClient(Me, name);
@@ -455,6 +455,13 @@ internal static class WindowsServiceTests
             Checks.That("it says which mod updates there are", await window.Ask<UpdatesAnswer>(Commands.Updates) is { Updates.Count: 0, Old.Count: 0 });
 
             Checks.That("only the installer can stop it", (await Fails(() => window.Ask<bool>(Commands.Stop))).Contains("Only the Theseus installer"));
+            elevated = true;
+            Checks.That("or hand over what was chosen, or delete every held mod, even with administrator rights", (await Fails(() => window.Ask<bool>(Commands.Setup, new SetupChoices("key", "", false, false)))).Contains("Only the Theseus installer")
+                && (await Fails(() => window.Ask<bool>(Commands.DeleteHeld))).Contains("Only the Theseus installer") && (await window.Ask<AppSettings>(Commands.Settings))!.StartWithWindows);
+            elevated = false;
+            await window.Ask<bool>(Commands.UpdateTheseus);
+            PartsAnswer? parts = null;
+            Checks.That("an update that can't work says why, and changes nothing", await Until(() => (parts = window.Ask<PartsAnswer>(Commands.Parts).GetAwaiter().GetResult()) is { Updating: false, Trouble.Length: > 0 }, 20) && !ran, parts?.Trouble ?? "");
             Checks.That("rubbish instead of a key is refused", (await Fails(() => window.Ask<bool>(Commands.SetKey, new KeyChoice("VirusTotal", "with a space")))).Length > 0 && (await Fails(() => window.Ask<bool>(Commands.SetKey, new KeyChoice("Elsewhere", "key")))).Length > 0);
             Checks.That("a request it doesn't know is refused", (await Fails(() => window.Ask<bool>("format C:"))).Contains("doesn't know"));
             await window.Ask<bool>(Commands.Pause, new PauseChoice(null));

@@ -96,6 +96,7 @@ try
     UpdateTests.Run(holding);
     UsageHistoryTests.Run(holding);
     await PageTests.Run(holding);
+    await SelfUpdateTests.Run(holding);
     SettingsReaderTests.Run();
     SettingNamesTests.Run();
     BackupTests.Run(holding);

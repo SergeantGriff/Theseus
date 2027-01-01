@@ -22,6 +22,9 @@ public sealed class Web : IDisposable
     /// <summary>Where Modrinth keeps its files. Updates come from there and from nowhere else.</summary>
     public const string Files = "cdn.modrinth.com";
 
+    /// <summary>Where GitHub keeps the files of a version. It always sends a download on to one of these, and only from there is it followed.</summary>
+    public static readonly IReadOnlySet<string> Releases = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "release-assets.githubusercontent.com", "objects.githubusercontent.com" };
+
     private const int MostBytes = 8 << 20;
 
     /// <summary>A website that stops in the middle of an answer doesn't keep Theseus waiting.</summary>
@@ -95,11 +98,21 @@ public sealed class Web : IDisposable
     /// <summary>Saves a file, and says whether all of it came. It's never more than the size it should have.</summary>
     public async Task<bool> Download(Uri address, string to, long size, CancellationToken stop = default)
     {
-        Check(address);
+        bool release = address.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) && address.AbsolutePath.StartsWith($"/{Updating.Parts.Own}/releases/download/", StringComparison.Ordinal);
+        Check(address, release ? OwnPage : Allowed);
         try
         {
-            using var answer = await _client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+            using var first = await _client.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
             CutOff = false;
+            HttpResponseMessage? second = null;
+            if (release && first.StatusCode == HttpStatusCode.Found && first.Headers.Location is { IsAbsoluteUri: true } there)
+            {
+                Check(there, Releases);
+                second = await _client.GetAsync(there, HttpCompletionOption.ResponseHeadersRead, stop).ConfigureAwait(false);
+            }
+
+            using var onward = second;
+            var answer = second ?? first;
             if (answer.StatusCode != HttpStatusCode.OK)
             {
                 return false;
@@ -132,9 +145,11 @@ public sealed class Web : IDisposable
         }
     }
 
-    private static void Check(Uri address)
+    private static readonly HashSet<string> OwnPage = new(StringComparer.OrdinalIgnoreCase) { "github.com" };
+
+    private static void Check(Uri address, IReadOnlySet<string>? allowed = null)
     {
-        if (address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || !Allowed.Contains(address.Host) || address.UserInfo.Length > 0)
+        if (address.Scheme != Uri.UriSchemeHttps || !address.IsDefaultPort || !(allowed ?? Allowed).Contains(address.Host) || address.UserInfo.Length > 0)
         {
             throw new InvalidOperationException("Theseus doesn't talk to " + address.Host);
         }

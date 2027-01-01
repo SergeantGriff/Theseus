@@ -23,7 +23,22 @@ internal sealed class Shell(IBrain brain)
 
     /// <summary>Opens a small window on top of whatever is there.</summary>
     public Action<SmallWindow> Show { get; set; } = w => w.ShowDialog();
-    public Action<string> Browse { get; set; } = address => Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Opens a page in the user's browser. Only real web pages: an address that came from a website can never start a program.</summary>
+    public Action<string> Browse { get; set; } = address =>
+    {
+        try
+        {
+            if (Uri.TryCreate(address, UriKind.Absolute, out var page) && page.Scheme == Uri.UriSchemeHttps)
+            {
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true })?.Dispose();
+            }
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // There's no browser on this PC.
+        }
+    };
 
     /// <summary>The colors, the font or the text size changed, so everything has to be drawn again.</summary>
     public event Action? LookChanged;
@@ -88,12 +103,23 @@ internal sealed class Shell(IBrain brain)
 
     public async void Ask(string what, object? data = null) => await Do<object>(what, data);
 
+    private readonly SemaphoreSlim _setting = new(1, 1);
+
+    /// <summary>Changes a setting. One after the other, and always on top of what the service has now, so no change undoes another.</summary>
     public async void Set(Func<AppSettings, AppSettings> change)
     {
-        if (await Do<AppSettings>(Commands.SetSettings, change(Settings)) is { } now)
+        await _setting.WaitAsync();
+        try
         {
-            Use(now);
-            Changed?.Invoke();
+            if (await Do<AppSettings>(Commands.Settings) is { } before && await Do<AppSettings>(Commands.SetSettings, change(before)) is { } now)
+            {
+                Use(now);
+                Changed?.Invoke();
+            }
+        }
+        finally
+        {
+            _setting.Release();
         }
     }
 
@@ -102,7 +128,7 @@ internal sealed class Shell(IBrain brain)
     // ---- files
 
     /// <summary>Lets the user choose where a file goes, and saves it there. Null when they changed their mind.</summary>
-    public static string? SaveAs(string name, string text)
+    public string? SaveAs(string name, string text)
     {
         var ask = new SaveFileDialog { FileName = name, Filter = "Text file|*.txt", DefaultExt = ".txt", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory) };
         if (ask.ShowDialog() != true)
@@ -110,8 +136,16 @@ internal sealed class Shell(IBrain brain)
             return null;
         }
 
-        File.WriteAllText(ask.FileName, text);
-        return ask.FileName;
+        try
+        {
+            File.WriteAllText(ask.FileName, text);
+            return ask.FileName;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say("The file couldn't be saved", "Try another folder, like your desktop.");
+            return null;
+        }
     }
 
     /// <summary>Calls back on the window's own thread.</summary>

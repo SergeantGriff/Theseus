@@ -36,7 +36,7 @@ internal sealed class ReportWindow : SmallWindow
         }), Ui.Button("Cancel", close));
         yield return Ui.Button("Save and open GitHub", async () =>
         {
-            if (await Make() is { } report && Shell.SaveAs($"Theseus report {When.Now():yyyy-MM-dd HH.mm}.txt", report) is not null)
+            if (await Make() is { } report && shell.SaveAs($"Theseus report {When.Now():yyyy-MM-dd HH.mm}.txt", report) is not null)
             {
                 close();
                 shell.Browse(Shell.GitHub + "/issues/new");

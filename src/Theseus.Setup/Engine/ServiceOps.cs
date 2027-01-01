@@ -30,38 +30,110 @@ internal static class ServiceOps
 
     public static bool Exist => Services.Any(s => ProgramOf(s.Name) is not null);
 
-    /// <summary>Asks Theseus itself to stop. It only listens to this program when it runs from the Theseus folder, with administrator rights.</summary>
-    public static bool AskToStop(SetupLog log)
+    /// <summary>Asks Theseus itself to stop.</summary>
+    public static bool AskToStop(SetupLog log) => AskHere(Questions.Stop, null, log, 5)?.Contains("\"ok\":true") == true;
+
+    /// <summary>
+    /// Asks Theseus something, and returns its whole answer or null. It only listens to this program when it runs from the
+    /// Theseus folder, so the installer lets the copy in there ask for it. That copy gets the question through its own input,
+    /// where no other program can read along. Keys never touch the disk.
+    /// </summary>
+    public static string? Ask(string directory, string command, string? json, SetupLog log, int seconds)
     {
-        try
+        string installed = Path.Combine(directory, WindowsIntegration.UninstallerName);
+        if (string.Equals(System.Reflection.Assembly.GetExecutingAssembly().Location, installed, StringComparison.OrdinalIgnoreCase))
         {
-            using var pipe = new NamedPipeClientStream(".", Channel, PipeDirection.InOut);
-            pipe.Connect(5000);
-            byte[] ask = Encoding.UTF8.GetBytes("{\"t\":\"req\",\"id\":1,\"cmd\":\"stop\"}");
-            pipe.Write(BitConverter.GetBytes(ask.Length), 0, 4);
-            pipe.Write(ask, 0, ask.Length);
-            pipe.Flush();
-            while (true)
-            {
-                int length = BitConverter.ToInt32(ReadExactly(pipe, 4), 0);
-                string answer = Encoding.UTF8.GetString(ReadExactly(pipe, length));
-                if (answer.Contains("\"t\":\"res\""))
-                {
-                    log.Info("Theseus answered: " + answer);
-                    return answer.Contains("\"ok\":true");
-                }
-            }
+            return AskHere(command, json, log, seconds);
         }
-        catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+
+        if (!File.Exists(installed))
         {
-            log.Warn("Theseus didn't answer: " + ex.Message);
-            return false;
+            return null;
+        }
+
+        using var helper = Process.Start(new ProcessStartInfo(installed, "/ask " + seconds) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        helper.StandardInput.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(command + "\n" + json)));
+        helper.StandardInput.Close();
+        var answer = helper.StandardOutput.ReadToEndAsync();
+        if (!helper.WaitForExit((seconds + 40) * 1000))
+        {
+            helper.Kill();
+            log.Warn($"No answer to {command} in time.");
+            return null;
+        }
+
+        string text = answer.Result.Trim();
+        string? said = text.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(text));
+        log.Info($"Theseus answered to {command}: {(said is null ? "nothing" : said.Contains("\"ok\":true") ? "yes" : said)}");
+        return said;
+    }
+
+    /// <summary>The other side of <see cref="Ask"/>, in the installed copy.</summary>
+    public static int Answer(int seconds)
+    {
+        using var input = new StreamReader(Console.OpenStandardInput());
+        string[] question = Encoding.UTF8.GetString(Convert.FromBase64String(input.ReadLine() ?? "")).Split(['\n'], 2);
+        string? answer = AskHere(question[0], question.Length > 1 && question[1].Length > 0 ? question[1] : null, new SetupLog(), seconds);
+        if (answer is null)
+        {
+            return 1;
+        }
+
+        using var output = new StreamWriter(Console.OpenStandardOutput());
+        output.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(answer)));
+        return 0;
+    }
+
+    private static string? AskHere(string command, string? json, SetupLog log, int seconds)
+    {
+        string? result = null;
+        Exception? trouble = null;
+        var asking = new Thread(() =>
+        {
+            try
+            {
+                result = AskPipe(command, json);
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                trouble = ex;
+            }
+        })
+        { IsBackground = true };
+        asking.Start();
+        if (!asking.Join(TimeSpan.FromSeconds(seconds + 30)) || result is null)
+        {
+            log.Warn($"Theseus didn't answer to {command}: {trouble?.Message ?? "it took too long"}");
+            return null;
+        }
+
+        log.Info($"Theseus answered to {command}: {(result.Contains("\"ok\":true") ? "yes" : result)}");
+        return result;
+    }
+
+    private static string AskPipe(string command, string? json)
+    {
+        // Right after it starts, Theseus needs a moment before it listens.
+        using var pipe = new NamedPipeClientStream(".", Channel, PipeDirection.InOut);
+        pipe.Connect(command == Questions.Stop ? 5000 : 30000);
+        byte[] ask = Encoding.UTF8.GetBytes($"{{\"t\":\"req\",\"id\":1,\"cmd\":\"{command}\"{(json is null ? "" : ",\"data\":" + json)}}}");
+        pipe.Write(BitConverter.GetBytes(ask.Length), 0, 4);
+        pipe.Write(ask, 0, ask.Length);
+        pipe.Flush();
+        while (true)
+        {
+            int length = BitConverter.ToInt32(ReadExactly(pipe, 4), 0);
+            string answer = Encoding.UTF8.GetString(ReadExactly(pipe, length));
+            if (answer.StartsWith("{\"t\":\"res\"", StringComparison.Ordinal))
+            {
+                return answer;
+            }
         }
     }
 
     private static byte[] ReadExactly(Stream from, int count)
     {
-        if (count is < 0 or > 1 << 20)
+        if (count is < 0 or > 16 << 20)
         {
             throw new IOException("an answer that makes no sense");
         }
@@ -98,8 +170,9 @@ internal static class ServiceOps
             }
             else if (File.Exists(installed))
             {
+                // "/stop" is the one option that every version knows, older ones too.
                 using var helper = Process.Start(new ProcessStartInfo(installed, "/stop /quiet") { UseShellExecute = false, CreateNoWindow = true })!;
-                asked = helper.WaitForExit(30000) && helper.ExitCode == 0;
+                asked = helper.WaitForExit(50000) && helper.ExitCode == 0;
             }
 
             log.Info(asked ? "Theseus is stopping." : "Theseus couldn't be asked to stop.");

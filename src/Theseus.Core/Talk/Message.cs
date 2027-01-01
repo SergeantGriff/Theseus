@@ -79,6 +79,12 @@ public static class Commands
     /// <summary>Theseus stops for an update or to be uninstalled. Only its own installer can ask, and only after Windows asked the user.</summary>
     public const string Stop = "stop";
 
+    /// <summary>What was chosen in the installer, right after it started Theseus, and what the user wants before it's uninstalled. Only the installer can ask.</summary>
+    public const string Setup = "setup", DeleteHeld = "held.delete";
+
+    /// <summary>Installs the newest version of Theseus.</summary>
+    public const string UpdateTheseus = "parts.install";
+
     /// <summary>The answer when Windows has to ask the user first.</summary>
     public const string NeedsApproval = "NEEDS_APPROVAL";
 
@@ -116,7 +122,12 @@ public sealed record DaysChoice(int Days);
 
 public sealed record ScanTimeAnswer(int Mods, int? Seconds);
 
-public sealed record PartsAnswer(IReadOnlyList<Updating.PartView> Parts, DateTime? Checked, string NewTheseus);
+/// <param name="Updating">The new version is being downloaded or installed.</param>
+/// <param name="Trouble">Why the last update didn't work.</param>
+public sealed record PartsAnswer(IReadOnlyList<Updating.PartView> Parts, DateTime? Checked, string NewTheseus, bool Updating = false, string Trouble = "");
+
+/// <summary>What was chosen in the installer. An empty key wasn't given.</summary>
+public sealed record SetupChoices(string VirusTotalKey, string CurseForgeKey, bool StartWithWindows, bool HoldNewMods);
 
 /// <param name="Different">How many settings are different now. Null when the copy is damaged.</param>
 public sealed record CopyAnswer(Backups.SettingsCopy Copy, int? Different);

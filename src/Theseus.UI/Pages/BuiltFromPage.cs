@@ -29,7 +29,10 @@ internal sealed class BuiltFromPage(Shell shell) : Page(shell)
         return Ui.Col(22, Ui.Link("Back to Settings", () => Shell.Open("Settings", "")),
             Ui.Row(20, Ui.Grow(Ui.H1("Built from and licenses", 36)), Ui.Button("Save update details", Save, x: 14), Ui.Button("Check for updates", Check, x: 14)),
             Ui.Text("Open-source projects Theseus is built from. " + when, Look.Quiet, line: 27),
-            _parts.NewTheseus.Length > 0 ? Ui.Box(Look.AccentPanel, 4, Ui.Pad(20, 14), Ui.Row(16, Ui.Grow(Ui.Text($"Theseus {_parts.NewTheseus} is out.", Look.AccentText, line: 25)), Ui.Button("Open its page", () => Shell.Browse(Shell.GitHub + "/releases/latest")))) : null,
+            _parts.Trouble.Length > 0 ? Ui.Box(Look.OrangePanel, 4, Ui.Pad(20, 14), Ui.Text(_parts.Trouble, Look.OrangeText, line: 25)) : null,
+            _parts.NewTheseus.Length > 0 ? Ui.Box(Look.AccentPanel, 4, Ui.Pad(20, 14), _parts.Updating
+                ? Ui.Text($"Updating to Theseus {_parts.NewTheseus}. Theseus closes for about a minute and comes back by itself.", Look.AccentText, line: 25)
+                : Ui.Row(12, Ui.Grow(Ui.Text($"Theseus {_parts.NewTheseus} is out.", Look.AccentText, line: 25)), Ui.Button("What's new", () => Shell.Browse(Shell.GitHub + "/releases/latest")), Ui.Button("Update Theseus", Update, gold: true))) : null,
             Ui.Panel(Ui.Rows(0, 13, rows), 20, 8, 8),
             Ui.Row(24, Ui.Link("Theseus's own license", () => License("Theseus", "theseus")), Ui.Link("Theseus on GitHub", () => Shell.Browse(Shell.GitHub))));
     }
@@ -40,6 +43,12 @@ internal sealed class BuiltFromPage(Shell shell) : Page(shell)
         Again();
         await Shell.Do<bool>(Commands.CheckParts, null, 120000);
         _looking = false;
+        Again();
+    }
+
+    private async void Update()
+    {
+        await Shell.Do<bool>(Commands.UpdateTheseus);
         Again();
     }
 

@@ -6,6 +6,7 @@
     <Project Path="src/Theseus.Pictures/Theseus.Pictures.csproj" />
     <Project Path="src/Theseus.Service/Theseus.Service.csproj" />
     <Project Path="src/Theseus.Setup/Theseus.Setup.csproj" />
+    <Project Path="src/Theseus.SetupPictures/Theseus.SetupPictures.csproj" />
     <Project Path="src/Theseus.Tests/Theseus.Tests.csproj" />
     <Project Path="src/Theseus.UI/Theseus.UI.csproj" />
   </Folder>

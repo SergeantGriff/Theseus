@@ -19,10 +19,27 @@ internal sealed class SetupEngine
     /// <summary>True when the uninstaller is the last file left in the Theseus folder, because it's still running.</summary>
     public bool RunsFromInside { get; private set; }
 
-    public bool Install(Payload payload, string version, bool desktop)
+    /// <summary>How far an install is: 0 copying, 1 verifying, 2 setting up protection, 3 starting, 4 testing and 5 done.</summary>
+    public Action<int>? Progress { get; set; }
+
+    /// <summary>The user pressed Cancel. The install stops before its next step, and everything is put back.</summary>
+    public bool Cancelled { get; set; }
+
+    public bool Install(Payload payload, string version, SetupOptions options)
     {
+        void At(int progress)
+        {
+            if (Cancelled)
+            {
+                throw new OperationCanceledException("It was cancelled.");
+            }
+
+            Progress?.Invoke(progress);
+        }
+
+        bool exception = false, desktop = options.Desktop || (options.KeepSettings && File.Exists(WindowsIntegration.DesktopShortcut));
         string dir = WindowsIntegration.InstallDir, backup = WindowsIntegration.BackupDir;
-        bool backedUp = false, copying = false, integrating = false, hadServices = ServiceOps.Exist;
+        bool touched = false, backedUp = false, copying = false, integrating = false, hadServices = ServiceOps.Exist;
         string step = "verifying the package";
         try
         {
@@ -31,7 +48,14 @@ internal sealed class SetupEngine
                 throw new InvalidDataException("This installer is damaged. Nothing was changed.");
             }
 
+            if (IsOlder(version, WindowsIntegration.InstalledVersion))
+            {
+                throw new InvalidOperationException($"Theseus {WindowsIntegration.InstalledVersion} is installed, and this is the older {version}. Nothing was changed.");
+            }
+
+            At(0);
             step = "looking for an interrupted install";
+            touched = true;
             RecoverInterrupted();
 
             step = "stopping Theseus";
@@ -45,9 +69,23 @@ internal sealed class SetupEngine
                 backedUp = true;
             }
 
+            if (options.AntivirusException && !Antivirus.Has(dir))
+            {
+                step = "adding the antivirus exception";
+                exception = Antivirus.Add(dir, _log); // without it, Theseus still gets installed
+            }
+
             step = "copying Theseus";
             copying = true;
             long size = payload.ExtractTo(dir);
+            At(1);
+            step = "verifying every file";
+            if (payload.FirstWrong(dir) is { } wrong)
+            {
+                throw new InvalidDataException("This file isn't the one from the installer: " + wrong);
+            }
+
+            At(2);
 
             step = "adding Theseus to Windows";
             integrating = true;
@@ -55,10 +93,34 @@ internal sealed class SetupEngine
             WindowsIntegration.SetShortcut(WindowsIntegration.DesktopShortcut, desktop);
             WindowsIntegration.WriteUninstallEntry(version, size);
 
-            step = "starting Theseus";
-            ServiceOps.Create(dir, _log);
-            ServiceOps.Start(_log);
+            if (exception || options.ExceptionByHand)
+            {
+                Antivirus.Remember(byTheseus: exception);
+            }
 
+            step = "setting up protection";
+            ServiceOps.Create(dir, _log);
+            At(3);
+            step = "starting Theseus";
+            ServiceOps.Start(_log);
+            if (!options.KeepSettings)
+            {
+                step = "saving what you chose";
+                if (ServiceOps.Ask(dir, Questions.Setup, options.Json, _log, 20)?.Contains("\"ok\":true") != true)
+                {
+                    throw new InvalidOperationException("Theseus didn't take the choices.");
+                }
+            }
+
+            At(4);
+            step = "testing it with a harmless fake mod";
+            string? test = ServiceOps.Ask(dir, Questions.SelfTest, null, _log, 120);
+            if (test is null || !test.Contains("\"worked\":true") || test.Contains("\"worked\":false"))
+            {
+                throw new InvalidOperationException("The test didn't pass: " + test);
+            }
+
+            At(5);
             step = "finishing";
             if (backedUp)
             {
@@ -68,7 +130,16 @@ internal sealed class SetupEngine
         catch (Exception ex)
         {
             _log.Error($"Stopped while {step}", ex);
-            Undo(backedUp, copying, integrating, hadServices);
+            if (touched)
+            {
+                Undo(backedUp, copying, integrating, hadServices);
+            }
+
+            if (exception)
+            {
+                Attempt("the antivirus exception", () => Antivirus.Remove(dir, _log));
+            }
+
             return false;
         }
 
@@ -80,6 +151,8 @@ internal sealed class SetupEngine
         _log.Info("Installed " + version);
         return true;
     }
+
+    private static bool IsOlder(string version, string? installed) => Version.TryParse(version, out var mine) && Version.TryParse(installed ?? "", out var theirs) && mine < theirs;
 
     private void Undo(bool backedUp, bool copying, bool integrating, bool hadServices)
     {
@@ -98,6 +171,10 @@ internal sealed class SetupEngine
         if (backedUp)
         {
             Attempt("the old version", () => Move(WindowsIntegration.BackupDir, WindowsIntegration.InstallDir));
+            if (integrating)
+            {
+                Attempt("its line in Windows Settings", WindowsIntegration.PutBackUninstallEntry);
+            }
         }
         else if (integrating)
         {
@@ -167,7 +244,10 @@ internal sealed class SetupEngine
         }
     }
 
-    public bool Uninstall()
+    /// <summary>Something the user should know after it was removed.</summary>
+    public string Left { get; private set; } = "";
+
+    public bool Uninstall(UninstallOptions options)
     {
         try
         {
@@ -175,11 +255,17 @@ internal sealed class SetupEngine
             string self = Assembly.GetExecutingAssembly().Location;
             RunsFromInside = self.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase);
 
+            if (options.DeleteHeld && ServiceOps.Ask(dir, Questions.DeleteHeld, null, _log, 60)?.Contains("\"ok\":true") != true)
+            {
+                Left = "The held mods couldn't be deleted. They're still in your mods folder, switched off.";
+            }
+
+            bool exception = Antivirus.AddedByTheseus;
             ServiceOps.Stop(dir, _log);
             WindowsIntegration.CloseProgramsUnder(dir, _log);
             ServiceOps.Remove(_log);
             var left = WindowsIntegration.DeleteDirectory(dir, RunsFromInside ? self : null)
-                .Concat(WindowsIntegration.DeleteData(_log))
+                .Concat(WindowsIntegration.DeleteData(_log, options.KeepQuarantine, options.KeepBackups))
                 .Concat(WindowsIntegration.DeleteDirectory(WindowsIntegration.BackupDir))
                 .Concat(WindowsIntegration.DeleteDirectory(WindowsIntegration.OldDir)).ToList();
             if (left.Count > 0)
@@ -190,6 +276,11 @@ internal sealed class SetupEngine
             WindowsIntegration.SetShortcut(WindowsIntegration.StartMenuShortcut, false);
             WindowsIntegration.SetShortcut(WindowsIntegration.DesktopShortcut, false);
             WindowsIntegration.RemoveTraces();
+            if (exception)
+            {
+                Antivirus.Remove(dir, _log);
+            }
+
             WindowsIntegration.RemoveUninstallEntry();
             _log.Info("Uninstalled.");
             return true;

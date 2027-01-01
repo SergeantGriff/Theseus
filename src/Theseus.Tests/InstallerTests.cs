@@ -58,6 +58,14 @@ internal static class InstallerTests
                 && Directory.GetFiles(target, "*", SearchOption.AllDirectories).Length == files.Count
                 && files.All(f => File.ReadAllBytes(Path.Combine(target, f.Key)).SequenceEqual(f.Value)));
 
+            bool same = Payload.FromFile(good, Sha(good)).FirstWrong(target) is null;
+            byte[] changed = File.ReadAllBytes(Path.Combine(target, "Theseus.exe"));
+            changed[35000] ^= 1;
+            File.WriteAllBytes(Path.Combine(target, "Theseus.exe"), changed);
+            bool noticed = Payload.FromFile(good, Sha(good)).FirstWrong(target) == "Theseus.exe";
+            File.Delete(Path.Combine(target, "Theseus.exe"));
+            Checks.That("after copying, a changed or missing file is noticed", same && noticed && Payload.FromFile(good, Sha(good)).FirstWrong(target) == "Theseus.exe");
+
             string[] escapes = ["../evil.txt", "..\\evil.txt", "a/../../evil.txt", "/evil.txt", "\\evil.txt", "C:\\evil.txt", "C:evil.txt", "a.txt:hidden", "a/.."];
             foreach (string name in escapes)
             {

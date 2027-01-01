@@ -1,5 +1,5 @@
 // Adapted from Rempart (GPL v3), commit de787ed, src/Rempart.Setup/Program.cs.
-// Changed: English, Theseus names, and plain message boxes until the installer pages are built in stage 8.
+// Changed: English, Theseus names, and its own windows.
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -7,16 +7,27 @@ using System.Linq;
 using System.Reflection;
 using System.Security.Principal;
 using System.Threading;
+using System.Windows;
 using Theseus.Setup.Engine;
+using Theseus.Setup.Pages;
 
 namespace Theseus.Setup;
 
+/// <summary>A window that ends with an answer for whoever started this program.</summary>
+internal interface IResult
+{
+    int Result { get; }
+}
+
 internal static class Program
 {
-    private const int Ok = 0, Cancelled = 1602, Failed = 1603, AlreadyRunning = 1618;
-    private const uint Information = 0x40, Warning = 0x30, YesNo = 0x4, SecondButton = 0x100;
+    public const int Ok = 0, HeldStay = 3, Cancelled = 1602, Failed = 1603, AlreadyRunning = 1618;
+    private const uint Information = 0x40, Warning = 0x30;
 
-    /// <summary>/quiet, /uninstall, /desktop and /log FILE. /stop is for the installer of a newer version.</summary>
+    /// <summary>
+    /// /quiet, /uninstall, /desktop, /exception for the antivirus exception, /update and /log FILE. /quarantine, /held and /backups, each with "keep" or "delete", say what
+    /// an uninstall does with them. /stop and /ask are for the installer of a newer version.
+    /// </summary>
     [STAThread]
     public static int Main(string[] args)
     {
@@ -31,7 +42,13 @@ internal static class Program
 
         if (!IsAdministrator())
         {
-            return RunAsAdministrator(args);
+            // The uninstall question comes first, and Windows asks when it's answered.
+            return uninstall && !quiet ? Show(() => new UninstallWindow()) : RunAsAdministrator(args);
+        }
+
+        if (Has(args, "/ask"))
+        {
+            return ServiceOps.Answer(int.TryParse(args[args.Length - 1], out int seconds) ? Math.Max(1, Math.Min(seconds, 300)) : 20);
         }
 
         if (Has(args, "/stop"))
@@ -62,7 +79,7 @@ internal static class Program
 
         try
         {
-            return Run(quiet, uninstall, Has(args, "/desktop"), logPath);
+            return Run(quiet, uninstall, args, logPath);
         }
         finally
         {
@@ -70,49 +87,55 @@ internal static class Program
         }
     }
 
-    private static int Run(bool quiet, bool uninstall, bool desktop, string? logPath)
+    private static int Run(bool quiet, bool uninstall, string[] args, string? logPath)
     {
+        var payload = Payload.OpenEmbedded();
+        uninstall |= payload is null;
+        if (uninstall && !WindowsIntegration.IsInstalled)
+        {
+            return Say(quiet, "Theseus isn't installed.", Information, Ok);
+        }
+
+        if (!quiet)
+        {
+            int code = Show(() => uninstall ? new UninstallWindow() : new SetupWindow(payload!, Version));
+            if (RemoveFolder)
+            {
+                WindowsIntegration.RemoveOwnFolderAfterExit();
+            }
+
+            return code;
+        }
+
         var log = new SetupLog();
         var engine = new SetupEngine(log);
-        var payload = Payload.OpenEmbedded();
-        bool done;
-        if (uninstall || payload is null)
+        bool done = uninstall ? engine.Uninstall(UninstallOptions.From(args))
+            : engine.Install(payload!, Version, new SetupOptions { Desktop = Has(args, "/desktop"), AntivirusException = Has(args, "/exception"), KeepSettings = WindowsIntegration.InstalledVersion is not null });
+        if (!done || logPath is not null)
         {
-            if (!WindowsIntegration.IsInstalled)
-            {
-                return Say(quiet, "Theseus isn't installed.", Information, Ok);
-            }
-
-            if (!quiet && Native.MessageBoxW(IntPtr.Zero, "Uninstall Theseus?", "Theseus", YesNo | Information | SecondButton) != 6)
-            {
-                return Cancelled;
-            }
-
-            done = engine.Uninstall();
-        }
-        else
-        {
-            if (!quiet && Native.MessageBoxW(IntPtr.Zero,
-                    "Theseus is unfinished. This is only for testing. It scans mods and moves dangerous ones to Quarantine, and its installer isn't finished yet.\n\nInstall it?",
-                    "Theseus", YesNo | Information | SecondButton) != 6)
-            {
-                return Cancelled;
-            }
-
-            string version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
-            done = engine.Install(payload, version, desktop);
+            log.Save(logPath);
         }
 
-        string? saved = done && logPath is null ? null : log.Save(logPath);
-        int code = done
-            ? Say(quiet, uninstall || payload is null ? "Theseus was removed." : "Theseus was installed. It's in the Start menu.", Information, Ok)
-            : Say(quiet, "That didn't work." + (saved is null ? "" : " What happened is in " + saved), Warning, Failed);
         if (done && engine.RunsFromInside)
         {
-            WindowsIntegration.RemoveOwnFolderAfterExit(); // the very last thing, after any message is closed
+            WindowsIntegration.RemoveOwnFolderAfterExit(); // the very last thing
         }
 
-        return code;
+        return !done ? Failed : engine.Left.Length > 0 ? HeldStay : Ok;
+    }
+
+    /// <summary>The uninstall window did everything itself, and only its own file is left.</summary>
+    public static bool RemoveFolder { get; set; }
+
+    public static string Version => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
+    // The application has to be there before the window: the fonts and pictures inside this program can't be found without it.
+    private static int Show(Func<Window> make)
+    {
+        var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        var window = make();
+        app.Run(window);
+        return window is IResult { Result: var code } ? code : Cancelled;
     }
 
     private static bool Has(string[] args, string name) => args.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -127,13 +150,13 @@ internal static class Program
         return code;
     }
 
-    private static bool IsAdministrator()
+    public static bool IsAdministrator()
     {
         using var identity = WindowsIdentity.GetCurrent();
         return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
     }
 
-    private static int RunAsAdministrator(string[] args)
+    public static int RunAsAdministrator(string[] args)
     {
         try
         {
