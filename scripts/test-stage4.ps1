@@ -317,7 +317,11 @@ $desktop = [Windows.Automation.AutomationElement]::RootElement
 function Find-Window([string]$Name) { @($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
 function Find-Named($In, [string]$Name) { @($In.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
 function Press($In, [string]$Name) {
-    $b = Wait-For 10 { Find-Named $In $Name }
+    # Headings and lists can have the same words, so it looks for one that can be pressed.
+    $b = Wait-For 10 {
+        $p = $null
+        if ($In) { @($In.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name -and ($_.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p) -or $_.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) })[0] }
+    }
     if (-not $b) { Write-Host "      there's no $Name"; return $false }
     $pattern = $null
     if ($b.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke() }
@@ -422,7 +426,7 @@ if ($ok) {
 }
 Check 'Automatic is on for the next part' (Set-Off 'AutoUpdate=2', 'IfSettingsChanged=2')
 if ($ok) {
-    $done = Wait-For 240 { -not (Test-Path "$mods\$($oldest.filename)") -and @(Get-ChildItem "$mods\*sodium*.jar").Count -eq 1 }
+    $done = Wait-For 240 { -not (Test-Path "$mods\$($oldest.filename)") -and @(Get-ChildItem "$mods\*sodium*.jar").Count -eq 1 -and @(Get-ChildItem "$mods\*sodium*").Count -eq 1 }
     $now = @(Get-ChildItem "$mods\*sodium*").Name -join ', '
     Check "a real mod is updated by itself, from $($oldest.filename) to $now" ($done -and $now -notmatch 'disabled') "$((Read-Shared "$data\updates.txt"))"
     $saved = @(Get-ChildItem "$data\old\*.jar")

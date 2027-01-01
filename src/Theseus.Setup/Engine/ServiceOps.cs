@@ -63,7 +63,9 @@ internal static class ServiceOps
         }
 
         string text = answer.Result.Trim();
-        return text.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(text));
+        string? said = text.Length == 0 ? null : Encoding.UTF8.GetString(Convert.FromBase64String(text));
+        log.Info($"Theseus answered to {command}: {(said is null ? "nothing" : said.Contains("\"ok\":true") ? "yes" : said)}");
+        return said;
     }
 
     /// <summary>The other side of <see cref="Ask"/>, in the installed copy.</summary>
