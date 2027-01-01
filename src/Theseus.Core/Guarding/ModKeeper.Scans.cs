@@ -72,14 +72,17 @@ public sealed partial class ModKeeper
     }
 
     /// <summary>Scans every mod again: reads each file from start to end, and asks VirusTotal and Modrinth about it.</summary>
-    public void FullScan()
+    /// <param name="folder">Only the mods in this folder, or null for all of them.</param>
+    public void FullScan(string? folder = null)
     {
         lock (_gate)
         {
             var settings = _settings();
             FullScanPaused = false;
             Look(settings, null, readAll: true);
-            foreach (var mod in Places(settings).Select(p => p.Mod).Where(m => m.IsMod == true).Distinct())
+            var mods = Places(settings).Where(p => folder is null || IsIn(p.Path, folder)).Select(p => p.Mod).Where(m => m.IsMod == true).Distinct().ToList();
+            _scan = new ScanRun { Kind = folder is null ? "Full scan" : "Folder scan", Started = Now, All = [.. mods.Select(m => m.Record.Sha256)] };
+            foreach (var mod in mods)
             {
                 mod.ReadAgain = settings.Scan.UseTheseusScanner && mod.Record.Read is ReadState.Read or ReadState.CannotRead && mod.Record.Sha512 != Link;
                 AskAgain(mod, settings);
@@ -103,6 +106,7 @@ public sealed partial class ModKeeper
             }
 
             FullScanPaused = false;
+            _scan = null;
             _changed = true;
         }
 
@@ -124,13 +128,21 @@ public sealed partial class ModKeeper
             return;
         }
 
-        bool playing = Playing();
+        bool playing = Playing() || Busy();
+        var due = new List<string>();
         foreach (var mod in Mods.Values.Where(m => m.IsMod == true && m is { Rechecking: false, Scanned: not null } && Now - m.Scanned >= after))
         {
             if ((!playing || Now - mod.Scanned >= after + TooLate) && (HasPlace(mod) || _quarantine.Has(mod.Record.Sha256)))
             {
                 AskAgain(mod, settings);
+                due.Add(mod.Record.Sha256);
             }
+        }
+
+        if (due.Count > 0 && _scan is null or { IsWeekly: true })
+        {
+            _scan ??= new ScanRun { Kind = settings.RecheckAfter switch { { Days: 1 } => "Daily scan", { Days: 7 } => "Weekly scan", _ => "Monthly scan" }, IsWeekly = true, Started = Now };
+            _scan.All.UnionWith(due);
         }
     }
 
@@ -139,7 +151,7 @@ public sealed partial class ModKeeper
     {
         var here = Places(settings).GroupBy(p => p.Mod).Select(g => (Mod: g.Key, Path: (string?)g.First().Path, Turn: g.Key.OnTrial ? -1 : g.Any(p => p.Held is not null) ? 0 : g.Key.Rechecking ? 3 : g.Any(p => p.InMods) ? 1 : 2));
         var lockedUp = _quarantine.All.Select(q => q.Sha256).Distinct().Where(s => Mods.ContainsKey(s)).Select(s => (Mod: Mods[s], Path: (string?)null, Turn: 4));
-        return here.Concat(lockedUp).Concat(UpdatesToScan().Select(u => (u.Mod, u.Path, u.Turn))).Where(x => !(FullScanPaused && x.Turn >= 3)).OrderBy(x => x.Turn).Select(x => (x.Mod, x.Path));
+        return here.Concat(lockedUp).Concat(AskedToScan()).Concat(UpdatesToScan().Select(u => (u.Mod, u.Path, u.Turn))).Where(x => !((FullScanPaused || Busy()) && x.Turn >= 3)).OrderBy(x => x.Turn).Select(x => (x.Mod, x.Path));
     }
 
     private static bool NeedsReading(KnownMod mod, GuardSettings settings) =>

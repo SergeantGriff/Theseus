@@ -58,6 +58,13 @@ public sealed class Protection : IDisposable
     private readonly GameGuard _games;
     private readonly SettingsKeeper _copies;
     private readonly Lock _copying = new();
+    private readonly IModReader _reader;
+    private readonly Parts _parts;
+    private readonly UsageHistory _usage;
+    private readonly PcLoad _load = new();
+    private readonly Dictionary<int, TimeSpan> _used = [];
+    private TimeSpan _usedBefore;
+    private bool _busy;
     private readonly FolderWatch _folders;
     private readonly Firewall _firewall;
     private readonly ProgramFiles _files;
@@ -114,12 +121,15 @@ public sealed class Protection : IDisposable
 
         ChooseFolders();
         _web = new Web(place.Internet);
-        var reader = place.Reader ?? new ModOpener(new WindowsBox(), OpenerFiles.In(place.Programs), _log.Write);
+        var reader = _reader = place.Reader ?? new ModOpener(new WindowsBox(), OpenerFiles.In(place.Programs), _log.Write);
         var virusTotal = new VirusTotal(_web, new SealedTable<VirusTotalUse>(Path.Combine(place.Data, "virustotal.txt"), _key.For("virustotal")), () => _settings.Key("VirusTotal"));
         var records = new ModRecords(_web, () => _settings.Key("CurseForge") is { Length: > 0 } key ? key : null);
         GuardSettings Guarding() => _settings.Now.ForGuarding();
         _keeper = new ModKeeper(place.Data, _key, reader, virusTotal, records, Guarding, _log.Write, updates: new UpdateSource(_web, () => _settings.Key("CurseForge")));
         _copies = new SettingsKeeper(Path.Combine(place.Data, "backups"), _key, OwnerOf, _log.Write);
+        _keeper.Busy = () => _busy;
+        _parts = new Parts(_web, new SealedTable<PartsList>(Path.Combine(place.Data, "parts.txt"), _key.For("parts")));
+        _usage = new UsageHistory(Path.Combine(place.Data, "usage.txt")) { Keep = _settings.Now.SaveUsage };
         _keeper.NoticeChanged += n => Task.Run(() => _pipe?.Tell(Commands.NoticeEvent, n));
         _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write, boot: _boot);
         _games.Ended += e => Task.Run(() => GameEnded(e));
@@ -310,6 +320,13 @@ public sealed class Protection : IDisposable
             Safely("listening for Minecraft", ListenForJava);
             Safely("Firewall for Theseus", KeepFirewall);
             Safely("the internet", LookAtInternet);
+            Safely("the numbers for Performance", MeasureItself);
+            Safely("modpacks of other apps", AddPacks);
+            if (_settings.Now.TellTheseusUpdates && _parts.IsDue && _looks % 30 == 3)
+            {
+                _ = Task.Run(() => Safely("looking for updates of Theseus", LookAtParts));
+            }
+
             if (UserRights.Available && !_games.Playing)
             {
                 Safely("the game's settings", () => _copies.FinishRestore());
@@ -368,6 +385,7 @@ public sealed class Protection : IDisposable
             {
                 ["Game"] = game,
                 ["Copy"] = last.Id,
+                ["CopyWhen"] = last.When.ToString("o", System.Globalization.CultureInfo.InvariantCulture),
                 ["Count"] = changes.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["Changes"] = string.Join("\n", changes.Take(50).Select(SettingsKeeper.InWords)),
                 ["PutBack"] = putBack ? "yes" : ""
@@ -523,6 +541,89 @@ public sealed class Protection : IDisposable
         }
     }
 
+    // ---- its own updates, and what it uses
+
+    private void LookAtParts()
+    {
+        if (_parts.Look(_stop.Token).GetAwaiter().GetResult() && _settings.Now.TellTheseusUpdates && _parts.News() is { Count: > 0 } news)
+        {
+            _keeper.Tell("parts", NoticeKind.TheseusUpdates, new Dictionary<string, string> { ["Count"] = news.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["Names"] = string.Join(", ", news) });
+            _parts.Told();
+        }
+    }
+
+    // All of Theseus's programs together, with the ones that read mods and ended since.
+    private void MeasureItself()
+    {
+        long memory = 0;
+        var seen = new HashSet<int>();
+        foreach (string name in new[] { "Theseus", "Theseus.Service", "Theseus.Guard", "Theseus.Opener", "Theseus.Node" })
+        {
+            foreach (var program in System.Diagnostics.Process.GetProcessesByName(name))
+            {
+                using (program)
+                {
+                    try
+                    {
+                        memory += program.WorkingSet64;
+                        if (name is not ("Theseus.Opener" or "Theseus.Node"))
+                        {
+                            seen.Add(program.Id);
+                            var now = program.TotalProcessorTime;
+                            _usedBefore += now - _used.GetValueOrDefault(program.Id);
+                            _used[program.Id] = now;
+                        }
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                    {
+                        // It ended just now.
+                    }
+                }
+            }
+        }
+
+        foreach (int gone in _used.Keys.Where(k => !seen.Contains(k)).ToList())
+        {
+            _used.Remove(gone);
+        }
+
+        _usage.Add(_usedBefore + WindowsBox.Used, memory, Environment.ProcessorCount, _keeper.Working ? "a scan" : "");
+        _busy = _load.Look() > 0.8 && _settings.Now.AdjustByItself;
+    }
+
+    private List<FoundPack> Packs()
+    {
+        var (user, roaming, local) = (_user.Folder(UserSession.Profile), _user.Folder(UserSession.AppData), _user.Folder(UserSession.LocalAppData));
+        var now = _settings.Now;
+        return user is null || roaming is null || local is null ? []
+            : [.. UserRights.Run(() => OtherApps.Find(user, roaming, local)).Where(p => !now.ModsFolders.Concat(now.IgnoredPacks).Any(f => HeldMods.Same(f, p.Mods)))];
+    }
+
+    // "Scan all": a modpack that another app made gets scanned without asking.
+    private void AddPacks()
+    {
+        if (_looks % 30 != 2 || _settings.Now.FindPacks != OtherPacks.ScanAll || Packs() is not { Count: > 0 } packs)
+        {
+            return;
+        }
+
+        lock (_changing)
+        {
+            _settings.Change(Checked(_settings.Now with { ModsFolders = [.. _settings.Now.ModsFolders, .. packs.Select(p => p.Mods)] }));
+        }
+
+        _log.Write($"scans {packs.Count} modpacks of other apps now");
+    }
+
+    private string MakeReport()
+    {
+        var known = new CrashPack.Private { Names = [.. _user.Names(), Environment.UserName, Environment.MachineName], Servers = [.. Games.SelectMany(g => CrashPack.ServersIn(SettingsFiles.Read(g, SettingsFiles.Servers) ?? []))] };
+        var mods = _keeper.Installed();
+        string text = $"Theseus {Product.Version}\nWindows {Environment.OSVersion.Version}\n\n===== Mods ({mods.Count}) =====\n{string.Join("\n", mods.Select(m => $"{m.Name} {m.Version} ({m.File})"))}\n\n"
+            + $"===== What Theseus used =====\n{_usage.AsText()}\n\n===== Theseus's log =====\n{string.Join("\n", _log.Last(600).Where(l => !l.Contains("engines", StringComparison.Ordinal)))}\n";
+        return CrashPack.Clean(text, known);
+    }
+
     private string? _cutOff;
 
     private void KeepGuard()
@@ -606,7 +707,14 @@ public sealed class Protection : IDisposable
     private void SettingsChanged(AppSettings before, AppSettings now)
     {
         _log.Keep = now.KeepLogs;
+        _usage.Keep = now.SaveUsage;
         _log.Write("the settings were changed");
+        foreach (string site in now.TrustedSites.Except(before.TrustedSites))
+        {
+            _settings.State.SiteDates[site] = DateTime.UtcNow;
+            _settings.SaveState();
+        }
+
         if (before.Firewall != now.Firewall)
         {
             if (now.Firewall)
@@ -759,7 +867,7 @@ public sealed class Protection : IDisposable
                 _keeper.UseForNow();
                 return true;
             case Commands.Quarantine:
-                return _keeper.Show((_, _, q) => q.All.ToArray());
+                return _keeper.InQuarantine();
             case Commands.Restore:
                 return _keeper.Restore(Need<QuarantineChoice>().Id);
             case Commands.DeleteForGood:
@@ -802,6 +910,53 @@ public sealed class Protection : IDisposable
             case Commands.CloseGame:
                 _ = _games.CloseNow();
                 return true;
+            case Commands.Mods:
+                return _keeper.Installed();
+            case Commands.Mod:
+                return _keeper.About(Need<ModChoice>().Sha256);
+            case Commands.ScanMod:
+                _keeper.ScanAgain(Need<ModChoice>().Sha256);
+                return true;
+            case Commands.History:
+                return _keeper.History();
+            case Commands.ScanProgress:
+                return _keeper.Scan(Need<ResultsChoice>().All);
+            case Commands.ScanTime:
+                var (mods, seconds) = _keeper.FullScanTime();
+                return new ScanTimeAnswer(mods, seconds);
+            case Commands.ScanFolder:
+                _keeper.FullScan(Need<GameChoice>().Folder);
+                return true;
+            case Commands.ScanFiles:
+                _keeper.ScanFiles(Need<PathsChoice>().Paths);
+                return true;
+            case Commands.AskedFiles:
+                return _keeper.AskedFiles();
+            case Commands.Packs:
+                return Packs();
+            case Commands.Waiting:
+                return _keeper.Waiting(Need<GameChoice>().Folder);
+            case Commands.Usage:
+                return _usage.Now();
+            case Commands.Parts:
+                return new PartsAnswer(_parts.Views(), _parts.Checked, _parts.NewTheseus);
+            case Commands.CheckParts:
+                return _parts.Look(_stop.Token).GetAwaiter().GetResult() ? true : throw new InvalidOperationException("GitHub isn't responding. Try again later.");
+            case Commands.PartsLater:
+                _parts.Wait(Need<DaysChoice>().Days);
+                _keeper.CloseNotice("parts");
+                return true;
+            case Commands.PartsDetails:
+                return _parts.Details();
+            case Commands.SelfTest:
+                return SelfTest.Run(Path.Combine(_place.Data, "work"), _key, _reader, _log.Write, _stop.Token);
+            case Commands.Report:
+                return MakeReport();
+            case Commands.DeleteLogs:
+                _log.DeleteAll();
+                return true;
+            case Commands.Recommended:
+                return _settings.Now.WithRecommendedProtection();
             case Commands.FullScan:
                 _keeper.FullScan();
                 return true;
@@ -865,6 +1020,11 @@ public sealed class Protection : IDisposable
             broken.Add("Block Minecraft during a scan");
         }
 
+        var (virusTotal, modrinth, badKey) = _keeper.Troubles;
+        string Method(bool on, bool trouble) => !on ? "Off" : trouble ? "Not working" : "Working";
+        var installed = _keeper.Installed();
+        bool hasKey = _settings.Key("VirusTotal").Length > 0;
+        var (lastScan, ran) = _keeper.Show((m, _, _) => (m.LastFullScan, m.Notices.Exists(n => n.Kind == NoticeKind.DangerousRan)));
         var (quarantined, held, bad) = _keeper.Show((m, h, q) => (q.All.Select(x => x.Sha256).Distinct().Count(), h.All.Count, m.Notices.Exists(n => n.Kind == NoticeKind.KeyStopped)));
         if (bad)
         {
@@ -874,7 +1034,11 @@ public sealed class Protection : IDisposable
         return new StatusAnswer
         {
             Version = Product.Version, Paused = _keeper.Paused, PausedUntil = _settings.State.PausedUntil, SelfProtection = now.SelfProtection, Firewall = now.Firewall,
-            Broken = broken, Playing = _games.Playing, InQuarantine = quarantined, Held = held
+            Broken = broken, Playing = _games.Playing,
+            Methods = new Dictionary<string, string> { ["Theseus scanner"] = Method(now.UseTheseusScanner, false), ["VirusTotal"] = Method(now.UseVirusTotal, virusTotal || !hasKey), ["Modrinth records"] = Method(now.UseModrinth, modrinth) },
+            Installed = installed.Count, LastFullScan = lastScan, NextScan = _keeper.NextScan, Attention = [.. installed.Where(m => (m.Held && !m.KeptOut && m.Rating != ModRating.Scanning) || (m.Rating == ModRating.Dangerous && !m.KeptOut))], DangerousRan = ran,
+            Scan = _keeper.Scan(false).Kind, HasVirusTotalKey = hasKey, VirusTotalKeyWorks = !badKey, HasCurseForgeKey = _settings.Key("CurseForge").Length > 0, SiteDates = _settings.State.SiteDates,
+            InQuarantine = quarantined, Held = held
         };
     }
 

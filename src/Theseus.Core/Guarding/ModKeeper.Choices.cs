@@ -48,6 +48,8 @@ public sealed partial class ModKeeper
         {
             _held.KeepOut(held);
         }
+
+        Write(mod, HistoryColor.Orange, "You keep it out.");
     });
 
     /// <summary>The answer to "Ask me first": lock it up now.</summary>
@@ -69,6 +71,7 @@ public sealed partial class ModKeeper
             if (file.Sha256() == sha256)
             {
                 file.Delete();
+                Write(mod, HistoryColor.Orange, "You deleted it.");
                 _log("deleted " + mod.Record.Name);
             }
 
@@ -127,6 +130,7 @@ public sealed partial class ModKeeper
                 }
 
                 Settled(locked.Sha256);
+                Write(mod, HistoryColor.Gold, "You restored it from Quarantine.");
                 SaveIfChanged();
                 return to;
             }
@@ -147,6 +151,7 @@ public sealed partial class ModKeeper
             if (_quarantine.Find(id) is { } locked)
             {
                 _quarantine.Delete(locked);
+                Write(locked.Sha256, locked.Name, HistoryColor.Orange, "You deleted it from Quarantine.");
                 Settled(locked.Sha256);
                 SaveIfChanged();
             }
@@ -198,6 +203,7 @@ public sealed partial class ModKeeper
         mod.Accepted = true;
         mod.IsMod = true;
         _changed = true;
+        Write(mod, HistoryColor.Gold, "You chose to trust it.");
         _log("trusted " + mod.Record.Name);
     }
 

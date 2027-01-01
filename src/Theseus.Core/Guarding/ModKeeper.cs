@@ -101,6 +101,7 @@ public sealed partial class ModKeeper : IDisposable
             log(trouble);
         }
 
+        _history = new SealedTable<HistoryList>(Path.Combine(dataFolder, "history.txt"), key.For("history"));
         _swapper = new Swapper(_updates, old, log);
         StartUpdates();
         EmptyWorkFolder();
@@ -230,7 +231,7 @@ public sealed partial class ModKeeper : IDisposable
     {
         lock (_gate)
         {
-            return _memory.Repair() | _held.Repair() | _quarantine.Repair() | _dna.Repair() | _updates.Repair();
+            return _memory.Repair() | _held.Repair() | _quarantine.Repair() | _dna.Repair() | _updates.Repair() | _history.Repair();
         }
     }
 
@@ -291,6 +292,7 @@ public sealed partial class ModKeeper : IDisposable
 
             Act(settings);
             KeepUpdated(settings);
+            FollowScan(settings);
             StartJobs(settings); // after a new mod is held, so nothing reads it while it's being renamed
             SaveIfChanged();
             return NextStep(settings);
@@ -515,7 +517,7 @@ public sealed partial class ModKeeper : IDisposable
         bool link = inMods && file.LinkTarget is not null;
         if (!Mods.TryGetValue(sha256, out var mod))
         {
-            Mods[sha256] = mod = new KnownMod { Record = new ScanRecord { Sha256 = sha256, Name = file.Name, Size = file.Length }, WasHereBefore = first };
+            Mods[sha256] = mod = new KnownMod { Record = new ScanRecord { Sha256 = sha256, Name = file.Name, Size = file.Length }, WasHereBefore = first, Added = first ? file.CreationTimeUtc < file.LastWriteTimeUtc && file.CreationTimeUtc.Year > 2000 ? file.CreationTimeUtc : file.LastWriteTimeUtc : Now };
             if (link)
             {
                 // Following it could lead anywhere, so it counts as a file that can't be read.
@@ -664,7 +666,7 @@ public sealed partial class ModKeeper : IDisposable
         var record = mod.Record;
         if (record.SiteName.Length > 0)
         {
-            record.Site = Sites.Look(record.SiteName, settings.Scan.TrustedSites, out string imitated); // the user may have trusted it since
+            record.Site = Sites.Look(record.SiteName, settings.Scan.TrustedSites, out string imitated, settings.Scan.RemovedSites); // the user may have trusted it since
             record.ImitatedSite = imitated;
         }
 
@@ -673,7 +675,7 @@ public sealed partial class ModKeeper : IDisposable
 
     private bool IsWaiting(KnownMod mod, GuardSettings settings) => Decide(mod, settings).Outcome == Outcome.Waiting;
 
-    private bool HasPlace(KnownMod mod) => IsKeptForUpdates(mod.Record.Sha256) || _held.All.Any(h => h.Sha256 == mod.Record.Sha256) || Files.Values.Any(f => f.Sha256 == mod.Record.Sha256);
+    private bool HasPlace(KnownMod mod) => IsKeptForUpdates(mod.Record.Sha256) || _asked.Exists(a => a.Sha256 == mod.Record.Sha256) || _held.All.Any(h => h.Sha256 == mod.Record.Sha256) || Files.Values.Any(f => f.Sha256 == mod.Record.Sha256);
 
     // Held mods whose record got lost in a power cut, and held files that something else took away.
     private void PickUpHeld()
@@ -817,6 +819,7 @@ public sealed partial class ModKeeper : IDisposable
 
         if (taken is not null)
         {
+            Write(mod, HistoryColor.Red, decision.Outcome == Outcome.Quarantine ? "Dangerous. Moved to Quarantine." : "You moved it to Quarantine.");
             Learn(mod);
         }
 
@@ -850,6 +853,7 @@ public sealed partial class ModKeeper : IDisposable
             _changed = true;
         }
 
+        WriteResult(mod, decision, places);
         bool kept = places.Any(p => p.Held is { KeptOut: true }), isHeld = places.Any(p => p.Held is not null);
         NoticeKind? kind = decision.Outcome switch
         {
@@ -906,6 +910,8 @@ public sealed partial class ModKeeper : IDisposable
             _memory.Save();
             _changed = false;
         }
+
+        SaveHistory();
     }
 
     // Finishes what a crash or a power cut interrupted. That can touch the user's files, so it waits until they're logged in.

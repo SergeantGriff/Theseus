@@ -645,3 +645,14 @@ The builder adds small fixes to this table as they happen.
 | 6 | Minecraft also changes some of its options by itself, such as the last server. | Those don't count as changed settings. |
 | 6 | "Theseus closed normally" and "crashed" have a case in between: Theseus had to force Minecraft to close. | That counts as a crash, because the game couldn't save. |
 | 6 | Some settings files only make sense to their own mod. | Each one counts as one change. |
+| 7 | The red number next to Mods is only drawn on the Mods pages. | It's on every page while something is in Quarantine, so it isn't missed. |
+| 7 | The drawings show "Update" in the list of mods, and "Update to 2.5.0" next to it. | Both start the update. Clicking the rest of the row only shows the mod. |
+| 7 | The blueprint says folders can be added, but no drawing shows how to remove one. | Each scanned folder has a Remove button next to Scan. |
+| 7 | "Old mod versions" can only be switched on the Dashboard. | The same switch is under Auto update on the Mods page too. |
+| 7 | The color chooser, the two key windows, "Back to recommended", "How to read this page", the license window and "are you sure" aren't drawn. | They use the same look as the drawn small windows. |
+| 7 | Ten notifications are in the table but not drawn: dangerous mod found, New to VirusTotal, Ready to play, Theseus restarted, Key stopped working, Internet cut off, No longer flagged, Theseus updates, settings reset, and something changed Theseus. | They use the same look, with the words from the table. |
+| 7 | "Three at most" didn't say what happens when a dangerous mod is the fourth. | A more serious one takes the place of a less serious one, which comes back later. On a small screen, the less serious ones wait until there's room. |
+| 7 | Small windows aren't drawn. | When the window gets narrower than the drawing allows, everything in it gets smaller, so nothing is squeezed or cut off. |
+| 7 | The drawn tray icon for "needs attention" comes from an older shield. | It's today's shield in red. |
+| 7 | A light theme isn't drawn. | It has the same layout with light colors. It counts as done when the owner has seen it. |
+| 7 | The drawings space the letters a little wider. | Left out. Windows can't do that by itself, and the difference is 1 or 2 points on a line. |

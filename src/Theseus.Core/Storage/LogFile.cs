@@ -72,6 +72,42 @@ public sealed class LogFile : IDisposable
         }
     }
 
+    /// <summary>"Delete all logs now".</summary>
+    public void DeleteAll()
+    {
+        foreach (var file in new DirectoryInfo(_folder).GetFiles("*.log"))
+        {
+            try
+            {
+                file.Delete();
+            }
+            catch (IOException)
+            {
+                // The guard helper is writing in its own one right now.
+            }
+        }
+    }
+
+    /// <summary>The last lines of today's and yesterday's logs, for a report.</summary>
+    public IReadOnlyList<string> Last(int most)
+    {
+        var lines = new List<string>();
+        foreach (var file in new DirectoryInfo(_folder).GetFiles("*.log").OrderBy(f => f.LastWriteTimeUtc).TakeLast(4))
+        {
+            try
+            {
+                using var read = new StreamReader(new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+                lines.AddRange(read.ReadToEnd().Split("\r\n", StringSplitOptions.RemoveEmptyEntries));
+            }
+            catch (IOException)
+            {
+                // Just deleted.
+            }
+        }
+
+        return [.. lines.Order(StringComparer.Ordinal).TakeLast(most)];
+    }
+
     private void DeleteOld()
     {
         foreach (var old in new DirectoryInfo(_folder).GetFiles("*.log").Where(f => _clock.GetUtcNow().UtcDateTime - f.LastWriteTimeUtc > TimeSpan.FromDays(KeepDays)))

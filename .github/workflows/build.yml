@@ -56,6 +56,11 @@ jobs:
           dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll --program artifacts/package/files --fakes artifacts/fakes --live
           if ($LASTEXITCODE) { exit 1 }
 
+      # Every page, notification and small window with the examples from the drawings, and a click on everything in them.
+      - name: The window
+        if: success() || failure()
+        run: scripts/test-window.ps1
+
       - name: The mod checker's own tests
         if: success() || failure()
         run: |

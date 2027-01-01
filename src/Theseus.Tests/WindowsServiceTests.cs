@@ -397,7 +397,7 @@ internal static class WindowsServiceTests
         };
         var lowering = window.AskWindows;
         string Log() => string.Join(" | ", Directory.GetFiles(Path.Combine(data, "logs")).SelectMany(ReadLines).TakeLast(12));
-        async Task<QuarantinedMod[]> Quarantined() => await window.Ask<QuarantinedMod[]>(Commands.Quarantine) ?? [];
+        async Task<QuarantineView[]> Quarantined() => await window.Ask<QuarantineView[]>(Commands.Quarantine) ?? [];
 
         using (var service = new Protection(place))
         {

@@ -46,6 +46,10 @@ public sealed class QuarantinedMod
     /// <summary>The user was told that it's here.</summary>
     public bool Told { get; set; }
 
+    /// <summary>What it was, in a few words: "Password stealer".</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Threat => Record is null ? Threats.Other.Name : Threats.Of(Record, Reason).Name;
+
     /// <summary>Nothing flags it any more. It stays here until the user decides.</summary>
     public bool NoLongerFlagged { get; set; }
 

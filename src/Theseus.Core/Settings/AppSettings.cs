@@ -9,6 +9,16 @@ public enum Recheck
     Off, EveryDay, EveryWeek, EveryMonth
 }
 
+public enum OtherPacks
+{
+    Off, AskMe, ScanAll
+}
+
+public enum TextSize
+{
+    Small, Normal, Large
+}
+
 /// <summary>Every setting that the service follows. The defaults protect without any setup.</summary>
 public sealed record AppSettings
 {
@@ -26,10 +36,17 @@ public sealed record AppSettings
     public bool Firewall { get; init; } = true;
     public List<string> TrustedSites { get; init; } = [];
 
+    /// <summary>"modrinth.com" or "curseforge.com", when the user took it off the list.</summary>
+    public List<string> RemovedSites { get; init; } = [];
+
     // Scan
     public List<string> ModsFolders { get; init; } = [];
     public List<string> DownloadFolders { get; init; } = [];
     public Recheck Recheck { get; init; } = Recheck.EveryWeek;
+    public OtherPacks FindPacks { get; init; } = OtherPacks.Off;
+
+    /// <summary>Modpacks of other apps that the user doesn't want scanned.</summary>
+    public List<string> IgnoredPacks { get; init; } = [];
 
     // Mods
     public WhenDangerous WhenDangerous { get; init; } = WhenDangerous.Automatic;
@@ -43,14 +60,44 @@ public sealed record AppSettings
     public bool BackUpAutomatically { get; init; } = true;
     public IfSettingsChanged IfSettingsChanged { get; init; } = IfSettingsChanged.AskMeFirst;
 
+    // Performance
+    public bool AdjustByItself { get; init; } = true;
+    public bool SaveUsage { get; init; } = true;
+
     // Settings
+    public bool LightTheme { get; init; }
+    public string Color { get; init; } = Gold;
+    public TextSize TextSize { get; init; } = TextSize.Normal;
+
+    /// <summary>A font file that the user picked. Empty is the built-in one.</summary>
+    public string MainFont { get; init; } = "";
+    public string CountFont { get; init; } = "";
+
+    /// <summary>In seconds: 15, 30, 45 or 60. 0 is until closed.</summary>
+    public int MildTimer { get; init => field = value is 0 or 15 or 30 or 45 or 60 ? value : 45; } = 45;
+    public bool Sound { get; init; } = true;
+    public bool TellModUpdates { get; init; } = true;
+    public bool TellTheseusUpdates { get; init; } = true;
     public bool StartWithWindows { get; init; } = true;
     public bool AskBeforeLowering { get; init; } = true;
     public bool KeepLogs { get; init; } = true;
 
+    public const string Gold = "#FABA28";
+
+    /// <summary>"Back to recommended" on the Protection page. Everything else stays.</summary>
+    public AppSettings WithRecommendedProtection()
+    {
+        var first = new AppSettings();
+        return this with
+        {
+            UseTheseusScanner = true, UseVirusTotal = true, UseModrinth = true, Strictness = first.Strictness, Hold = first.Hold, BlockDuringScan = true, CloseAt = first.CloseAt,
+            SelfProtection = true, Firewall = true, TrustedSites = [], RemovedSites = [], WhenDangerous = first.WhenDangerous
+        };
+    }
+
     public GuardSettings ForGuarding() => new()
     {
-        Scan = new ScanSettings { UseTheseusScanner = UseTheseusScanner, UseVirusTotal = UseVirusTotal, UseModrinth = UseModrinth, Strictness = Strictness, TrustedSites = TrustedSites },
+        Scan = new ScanSettings { UseTheseusScanner = UseTheseusScanner, UseVirusTotal = UseVirusTotal, UseModrinth = UseModrinth, Strictness = Strictness, TrustedSites = TrustedSites, RemovedSites = RemovedSites },
         Hold = Hold,
         WhenDangerous = WhenDangerous,
         BlockDuringScan = BlockDuringScan,
@@ -77,7 +124,7 @@ public sealed record AppSettings
             || Off(BlockDuringScan, next.BlockDuringScan)
             || (next.CloseAt ?? int.MaxValue) > (CloseAt ?? int.MaxValue)
             || Off(SelfProtection, next.SelfProtection) || Off(Firewall, next.Firewall)
-            || Less(next.TrustedSites, TrustedSites)
+            || Less(next.TrustedSites, TrustedSites) || Less(RemovedSites, next.RemovedSites)
             || Less(ModsFolders, next.ModsFolders) || Less(DownloadFolders, next.DownloadFolders)
             || (Recheck != Recheck.Off && next.Recheck == Recheck.Off)
             || next.WhenDangerous > WhenDangerous
@@ -99,6 +146,9 @@ public sealed class SavedState
 
     /// <summary>Protection is paused until then.</summary>
     public DateTime? PausedUntil { get; set; }
+
+    /// <summary>The day each trusted site was added.</summary>
+    public Dictionary<string, DateTime> SiteDates { get; set; } = [];
 
     /// <summary>It's paused until the PC restarts, and this is the start it was paused in.</summary>
     public string PausedInBoot { get; set; } = "";

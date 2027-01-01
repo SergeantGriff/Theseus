@@ -8,12 +8,12 @@
     <ApplicationIcon>..\..\assets\Theseus.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Program.cs starts the app, because Theseus.exe can also be started for a small job without a window. -->
-    <ApplicationDefinition Remove="App.xaml" />
-    <Page Include="App.xaml" />
     <ProjectReference Include="..\Theseus.Core\Theseus.Core.csproj" />
+    <InternalsVisibleTo Include="Theseus.Pictures" />
     <Resource Include="..\..\assets\Theseus.ico" Link="Assets\Theseus.ico" />
+    <Resource Include="..\..\assets\Theseus-red.ico" Link="Assets\Theseus-red.ico" />
     <Resource Include="..\..\assets\shield.png" Link="Assets\shield.png" />
+    <Resource Include="..\..\assets\hero.png" Link="Assets\hero.png" />
     <Resource Include="..\..\assets\fonts\*.otf" Link="Fonts\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

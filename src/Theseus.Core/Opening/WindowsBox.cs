@@ -18,6 +18,24 @@ public sealed class WindowsBox : IBox
 {
     private const int MostOutput = 1 << 20;
 
+    private static long _used;
+
+    /// <summary>The processor time of every program that ran in a box so far.</summary>
+    public static TimeSpan Used => TimeSpan.FromTicks(Interlocked.Read(ref _used));
+
+    private static void Count(SafeFileHandle cage)
+    {
+        var times = new long[6]; // the first two are the time in programs and the time in Windows
+        if (QueryInformationJobObject(cage, 1, times, times.Length * sizeof(long), IntPtr.Zero))
+        {
+            Interlocked.Add(ref _used, times[0] + times[1]);
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(SafeFileHandle job, int kind, [Out] long[] value, int size, IntPtr needed);
+
     public BoxAnswer Run(BoxJob job, CancellationToken stop)
     {
         using var token = LowRightsToken();
@@ -56,6 +74,7 @@ public sealed class WindowsBox : IBox
             }
 
             _ = GetExitCodeProcess(process, out uint code);
+            Count(cage);
             if (!reader.Wait(TimeSpan.FromSeconds(10)))
             {
                 problem ??= "its answer never ended";
