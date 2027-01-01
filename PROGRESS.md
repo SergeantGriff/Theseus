@@ -10,7 +10,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | 4. Service and protection | The background service, guard helper, Self-protection, firewall | **Passed**, December 31, 2026 (UTC) |
 | 5. New abilities | Update check, Mod DNA, rule trial | **Passed**, January 1, 2027 (UTC), with one number higher than planned |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | **Passed**, January 1, 2027 (UTC) |
-| 7. Pages and notifications | Every page, notification, small window and the tray | Not started |
+| 7. Pages and notifications | Every page, notification, small window and the tray | **Passed**, January 1, 2027 (UTC), except that the owner still has to see the light theme |
 | 8. Installer | Install, update, repair, uninstall | Not started |
 | 9. Full test | Everything together | Not started |
 
@@ -184,6 +184,32 @@ Tested on both Windows computers, with the same results on both: 667 of 667 chec
 - `Commands` in `Message.cs` has everything the Mods and Backups pages need: updates, going back, copies, changes and the crash pack. The new notices are `ModUpdates` (Facts: Mods) and `SettingsChanged` (Facts: Game, Copy, Count, Changes, PutBack).
 - `ModKeeper.OldOf` says whether the block window can show "Use my old version".
 - The settings for this stage are in `AppSettings`. The two switches for notifications come with the other ones in stage 7.
+
+## Stage 7: what was proved
+
+Tested on both Windows computers, with the same results on both: 712 of 712 checks, 4,159 of 4,159 in the window, 32 of 32 when installing and removing, and 77 of 77 with the installed Theseus. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53125824295)
+
+- **Everything was compared with its drawing, side by side:** all pages, notifications and small windows, and the tray menu. The uninstall window and the installer's pages belong to stage 8. Small differences that stayed are in the table at the end of the blueprint.
+- **Everything that can be clicked was clicked**, each time on a fresh copy, and did something. The only exceptions are the six buttons that open a file window of Windows itself. Everything has a name for screen readers, can be reached with the keyboard, and no words are cut off, also with large and small text and in a small window.
+- **The installed Theseus works as a whole.** A fake bad mod went to Quarantine and its notification came up by itself. Its buttons worked, every page opened with real answers, a switch reached the service, "Run test" caught its own fake mod, a full scan finished, and the tray menu opened and closed the window while Theseus went on.
+
+**What failed on the way:** links had a gray background, some buttons were too narrow for their words, and a narrow window squeezed everything. A dangerous mod's notification stayed away when three others were already there. A message came up when a notification closed while the service was starting again. All fixed. The other failures came from the tests themselves.
+
+**Not tested:**
+
+- The approval window of Windows, and the six buttons that open a file window.
+- Whether the mild notifications close after their time, whether they wait during a full-screen game, and the sound.
+- The red shield by the clock. The gold one is there, and the red picture exists, but no test looked at it.
+- Windows set to 125% or 150%, two screens, and a real screen reader.
+- Normal Windows 10 or 11, and real keys. Those are for stage 9.
+
+**Who did what:** Claude wrote the window, the notifications, the tray, the tests that draw and click, and everything the service needed for them. Grok 4.7 wrote `UsageHistory.cs` and its tests. Claude corrected one of those tests. There was no review by another model this time.
+
+**For the next stages:**
+
+- `src/Theseus.Pictures` draws and clicks everything. `scripts/test-window.ps1 -Print` also puts the pictures in the log.
+- The window is made in code, without XAML. `Kit/` has the parts, `Pages/` and `Windows/` what's made from them.
+- `PartsAnswer.NewTheseus` is ready for updating Theseus itself in stage 8.
 
 ## For whoever continues
 
