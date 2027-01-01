@@ -176,12 +176,12 @@ $news = @((Get-Memory).Notices | Where-Object { $_.Kind -in 14, 15, 16 })
 Check 'none of that looked like an attack to it' ($news.Count -eq 0) "$($news | ConvertTo-Json -Compress -Depth 5)"
 
 # The same as a power cut: the installer is gone in the middle of copying.
-$p = Start-Process $newSetup -ArgumentList '/quiet' -PassThru
+$p = Start-Process $setup -ArgumentList '/quiet' -PassThru
 $half = Wait-For 90 { (Test-Path "$installDir.backup") -and (Test-Path $installDir) }
 Stop-Process -Id $p.Id -Force
 Start-Sleep -Seconds 2
 $whole = Test-Files
-$code = Invoke-Quiet $newSetup "/quiet /log `"$work\again.log`""
+$code = Invoke-Quiet $setup "/quiet /log `"$work\again.log`""
 Check 'after an update that was cut off halfway, running it again repairs everything' ($half -and -not $whole -and $code -eq 0 -and (Test-Files) -and (Wait-For 30 { Test-Running }) -and -not (Test-Path "$installDir.backup") -and @(Get-ChildItem "$data\quarantine\*.locked").Count -eq 1) "halfway: $half, whole: $whole, code $code $(Read-Log 'again')"
 
 # ---- 5. The installer's window, over an installed Theseus
