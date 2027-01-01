@@ -100,7 +100,7 @@ internal static class PageTests
         Checks.Section("Scan a file");
         using var pc = new TestPc(work, settings: Quick);
         string here = Path.Combine(pc.Root, "elsewhere");
-        string bad = pc.Put("bad.jar", "DANGEROUS", here), good = pc.Put("sub/good.jar", "a good one", here), no = pc.Put("no.jar", "NOTAMOD", here);
+        string bad = pc.Put("bad.jar", "DANGEROUS", here), good = pc.Put(Path.Combine("sub", "good.jar"), "a good one", here), no = pc.Put("no.jar", "NOTAMOD", here);
         pc.Keeper.ScanFiles([here]);
         pc.Run(8);
         var all = pc.Keeper.AskedFiles();

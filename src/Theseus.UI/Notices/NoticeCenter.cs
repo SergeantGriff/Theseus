@@ -93,8 +93,9 @@ internal sealed class NoticeCenter : IDisposable
             Remove(gone);
         }
 
-        // Serious ones first, then the newest.
-        foreach (var notice in open.Where(n => !_closed.Contains(Id(n)) && Wanted(n)).OrderByDescending(n => Weight(n.Kind)).ThenByDescending(n => n.When))
+        // Serious ones first, then the ones that are already there, then the newest.
+        var all = open.Where(n => !_closed.Contains(Id(n)) && Wanted(n)).OrderByDescending(n => Weight(n.Kind)).ThenByDescending(n => _shown.ContainsKey(n.Key)).ThenByDescending(n => n.When).ToList();
+        foreach (var notice in all)
         {
             if (_shown.TryGetValue(notice.Key, out var there))
             {
@@ -110,7 +111,14 @@ internal sealed class NoticeCenter : IDisposable
 
             if (_shown.Count >= Most)
             {
-                break;
+                // A more serious one takes the place of a less serious one, which comes back later. Never one that's being used.
+                var least = all.LastOrDefault(n => _shown.TryGetValue(n.Key, out var s) && !s.Window.IsMouseOver && !s.Window.IsKeyboardFocusWithin);
+                if (least is null || Weight(least.Kind) >= Weight(notice.Kind))
+                {
+                    break;
+                }
+
+                Remove(least.Key);
             }
 
             var news = await Read(notice);
@@ -128,7 +136,7 @@ internal sealed class NoticeCenter : IDisposable
 
     private bool Wanted(Notice n) => n.Kind switch { NoticeKind.ModUpdates => _shell.Settings.TellModUpdates, NoticeKind.TheseusUpdates => _shell.Settings.TellTheseusUpdates, _ => true };
 
-    private static int Weight(NoticeKind kind) => kind switch { NoticeKind.DangerousRan => 5, NoticeKind.MinecraftStopped => 4, NoticeKind.DangerousBlocked or NoticeKind.DangerousFound or NoticeKind.FakeSite or NoticeKind.TurnedOff or NoticeKind.Changed => 3, NoticeKind.SuspiciousHeld or NoticeKind.CannotScan or NoticeKind.NewAbility => 2, _ => 1 };
+    private static int Weight(NoticeKind kind) => kind switch { NoticeKind.DangerousRan => 6, NoticeKind.DangerousBlocked or NoticeKind.DangerousFound => 5, NoticeKind.MinecraftStopped => 4, NoticeKind.FakeSite or NoticeKind.TurnedOff or NoticeKind.Changed => 3, NoticeKind.SuspiciousHeld or NoticeKind.CannotScan or NoticeKind.NewAbility => 2, _ => 1 };
 
     private async Task<News> Read(Notice notice)
     {
@@ -207,8 +215,20 @@ internal sealed class NoticeCenter : IDisposable
         {
             _closed.Add(Id(shown.News.Notice));
             Remove(key);
-            _shell.Ask(Commands.CloseNotice, new NoticeChoice(key));
+            Forget(key);
             Update(); // there may be another one waiting for its place
+        }
+    }
+
+    private async void Forget(string key)
+    {
+        try
+        {
+            _ = await _shell.Brain.Ask<object>(Commands.CloseNotice, new NoticeChoice(key));
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException or InvalidOperationException or OperationCanceledException or JsonException)
+        {
+            // The service is starting again. This one stays closed here anyway.
         }
     }
 

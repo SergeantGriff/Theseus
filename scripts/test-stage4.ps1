@@ -312,7 +312,7 @@ Check 'the user hears it' (Get-Notice DangerousBlocked)
 
 # ---- The notification, the window and the tray, with the real service behind them
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Tray { [StructLayout(LayoutKind.Sequential)] struct Id { public int Size; public IntPtr Window; public int Number; public Guid Item; } [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Rt, B; } [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id i, out R r); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, int m, IntPtr a, IntPtr b); public static int Look() { var i = new Id { Window = FindWindowW(null, "Theseus tray"), Number = 1 }; i.Size = Marshal.SizeOf(i); R r; return Shell_NotifyIconGetRect(ref i, out r); } public static void RightClick() { PostMessageW(FindWindowW(null, "Theseus tray"), 0x8001, IntPtr.Zero, (IntPtr)0x1007B); } }'
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Tray { [StructLayout(LayoutKind.Sequential)] struct Id { public int Size; public IntPtr Window; public int Number; public Guid Item; } [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Rt, B; } [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id i, out R r); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowW(string c, string t); [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr w, int m, IntPtr a, IntPtr b); public static int Look(int number) { var i = new Id { Window = FindWindowW(null, "Theseus tray"), Number = number }; i.Size = Marshal.SizeOf(i); R r; return Shell_NotifyIconGetRect(ref i, out r); } public static void RightClick() { PostMessageW(FindWindowW(null, "Theseus tray"), 0x8001, IntPtr.Zero, (IntPtr)0x1007B); } }'
 $desktop = [Windows.Automation.AutomationElement]::RootElement
 function Find-Window([string]$Name) { @($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
 function Find-Named($In, [string]$Name) { @($In.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match $Name })[0] }
@@ -336,7 +336,7 @@ function Save-Screen([string]$Name) {
 }
 $card = Wait-For 20 { Find-Window '^Dangerous mods? blocked$' }
 Check 'and sees it, in a notification' $card "$(@($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join '|')"
-Check 'the shield is by the clock' ([Tray]::Look() -eq 0) "code $([Tray]::Look())"
+Check 'the shield is by the clock' ([Tray]::Look(1) -in 0, 1 -and [Tray]::Look(2) -notin 0, 1) "code $([Tray]::Look(1)), and for one that isn't there $([Tray]::Look(2))"
 Start-Sleep -Seconds 1
 Save-Screen 'notification'
 if ($card) {
