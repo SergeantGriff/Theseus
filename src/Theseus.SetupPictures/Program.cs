@@ -41,8 +41,8 @@ internal static class Program
             var window = Setup();
             window.Go(Step.Keys);
             window.Pretend(state, state == KeyState.Empty ? "" : "0123", 0);
-            Page(name, window, null);
             That(name + ": Next is off", All(window).OfType<PixelButton>().Any(b => AutomationProperties.GetName(b) == "Next" && !b.IsEnabled));
+            Page(name, window, null);
         }
 
         var other = Setup(["Example Antivirus"]);
