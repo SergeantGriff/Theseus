@@ -86,6 +86,41 @@ internal sealed class Payload
         return size;
     }
 
+    /// <summary>Reads every copied file back and compares it with the package. Returns the first one that isn't right.</summary>
+    public string? FirstWrong(string targetDir)
+    {
+        string root = Path.GetFullPath(targetDir).TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+        using var stream = _open();
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
+        using var sha = SHA256.Create();
+        foreach (var entry in zip.Entries.Where(e => !e.FullName.EndsWith("/", StringComparison.Ordinal)))
+        {
+            string? path = SafeCombine(root, entry.FullName);
+            if (path is null || !File.Exists(path))
+            {
+                return entry.FullName;
+            }
+
+            byte[] want, have;
+            using (var packed = entry.Open())
+            {
+                want = sha.ComputeHash(packed);
+            }
+
+            using (var copied = File.OpenRead(path))
+            {
+                have = sha.ComputeHash(copied);
+            }
+
+            if (!want.SequenceEqual(have))
+            {
+                return entry.FullName;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The full path under <paramref name="root"/>, or null if it would end up anywhere else.</summary>
     internal static string? SafeCombine(string root, string name)
     {

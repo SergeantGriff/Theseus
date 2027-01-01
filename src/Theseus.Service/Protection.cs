@@ -36,6 +36,9 @@ public sealed record Place
     public IModReader? Reader { get; init; }
     public HttpMessageHandler? Internet { get; init; }
 
+    /// <summary>Starts the installer of a new version. Only tests change it.</summary>
+    public Action<string, string>? RunInstaller { get; init; }
+
     /// <summary>Whether a program has administrator rights. Only tests change it.</summary>
     public Func<SafeProcessHandle, bool> IsElevated { get; init; } = Core.Windows.Programs.IsElevated;
 }
@@ -60,6 +63,9 @@ public sealed class Protection : IDisposable
     private readonly Lock _copying = new();
     private readonly IModReader _reader;
     private readonly Parts _parts;
+    private readonly SelfUpdate _update;
+    private string _updateTrouble = "";
+    private bool _updating;
     private readonly UsageHistory _usage;
     private readonly PcLoad _load = new();
     private readonly Dictionary<int, TimeSpan> _used = [];
@@ -129,6 +135,8 @@ public sealed class Protection : IDisposable
         _copies = new SettingsKeeper(Path.Combine(place.Data, "backups"), _key, OwnerOf, _log.Write);
         _keeper.Busy = () => _busy;
         _parts = new Parts(_web, new SealedTable<PartsList>(Path.Combine(place.Data, "parts.txt"), _key.For("parts")));
+        _update = new SelfUpdate(_web, Path.Combine(place.Data, "update"), _key.For("update"), _log.Write);
+        Safely("looking how the update went", () => _updateTrouble = _update.HowItWent());
         _usage = new UsageHistory(Path.Combine(place.Data, "usage.txt")) { Keep = _settings.Now.SaveUsage };
         _keeper.NoticeChanged += n => Task.Run(() => _pipe?.Tell(Commands.NoticeEvent, n));
         _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write, boot: _boot);
@@ -169,6 +177,13 @@ public sealed class Protection : IDisposable
             IsElevated = place.IsElevated
         });
         _working = Task.Run(() => _keeper.Run(_stop.Token));
+        _ = Task.Run(async () =>
+        {
+            for (int i = 0; i < 20 && !_updating && !_update.CleanUp(); i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15), _stop.Token);
+            }
+        });
         _look = new Timer(_ => Look(), null, TimeSpan.Zero, TimeSpan.FromSeconds(10));
     }
 
@@ -939,7 +954,10 @@ public sealed class Protection : IDisposable
             case Commands.Usage:
                 return _usage.Now();
             case Commands.Parts:
-                return new PartsAnswer(_parts.Views(), _parts.Checked, _parts.NewTheseus);
+                return new PartsAnswer(_parts.Views(), _parts.Checked, _parts.NewTheseus, _updating, _updateTrouble);
+            case Commands.UpdateTheseus:
+                UpdateTheseus();
+                return true;
             case Commands.CheckParts:
                 return _parts.Look(_stop.Token).GetAwaiter().GetResult() ? true : throw new InvalidOperationException("GitHub isn't responding. Try again later.");
             case Commands.PartsLater:
@@ -973,17 +991,93 @@ public sealed class Protection : IDisposable
             case Commands.Resume:
                 Resume();
                 return true;
+            case Commands.Setup:
+                OnlyInstaller(caller);
+                Use(Need<SetupChoices>());
+                return true;
+            case Commands.DeleteHeld:
+                OnlyInstaller(caller);
+                _keeper.DeleteHeld();
+                return true;
             case Commands.Stop:
-                if (!caller.Elevated || !caller.Path.Equals(ProgramPath("Theseus.Setup.exe"), StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidOperationException("Only the Theseus installer can ask for that.");
-                }
-
+                OnlyInstaller(caller);
                 _ = Task.Delay(300).ContinueWith(_ => StopForUpdate(), TaskScheduler.Default); // the answer goes out first
                 return true;
             default:
                 throw new ArgumentException("Theseus doesn't know that request.");
         }
+    }
+
+    private void OnlyInstaller(Caller caller)
+    {
+        if (!caller.Elevated || !caller.Path.Equals(ProgramPath("Theseus.Setup.exe"), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Only the Theseus installer can ask for that.");
+        }
+    }
+
+    private void Use(SetupChoices chosen)
+    {
+        foreach (var (site, key) in new[] { ("VirusTotal", chosen.VirusTotalKey), ("CurseForge", chosen.CurseForgeKey) })
+        {
+            if (key is { Length: > 0 and <= 500 } && key.All(c => c is >= '!' and <= '~'))
+            {
+                _settings.SetKey(site, key);
+                _log.Write($"the installer gave the key for {site}");
+            }
+        }
+
+        _keeper.KeyChanged();
+        lock (_changing)
+        {
+            _settings.Change(_settings.Now with { StartWithWindows = chosen.StartWithWindows, Hold = chosen.HoldNewMods ? HoldNewMods.UntilAllScansFinish : HoldNewMods.Off });
+        }
+    }
+
+    // One at a time. The window only hears that it began, because Theseus stops in the middle of it.
+    private void UpdateTheseus()
+    {
+        lock (_changing)
+        {
+            if (_updating)
+            {
+                return;
+            }
+
+            _updating = true;
+            _updateTrouble = "";
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                string next = await _update.Get(f => System.Diagnostics.FileVersionInfo.GetVersionInfo(f).ProductVersion ?? "", _stop.Token);
+                _log.Write($"installing Theseus {next}");
+                string options = $"/quiet /update /log \"{_update.Log}\"";
+                if (_place.RunInstaller is { } run)
+                {
+                    run(_update.Installer, options);
+                    return;
+                }
+
+                // It stops this service, so it's on its own from here. When it can't even begin, Theseus is still here.
+                using var installer = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_update.Installer, options) { UseShellExecute = false, CreateNoWindow = true })!;
+                await installer.WaitForExitAsync(_stop.Token);
+                throw new InvalidOperationException("The installer couldn't begin, so nothing was changed.");
+            }
+            catch (OperationCanceledException)
+            {
+                // Theseus is stopping for the update.
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+            {
+                _log.Write("the update didn't work: " + ex.Message);
+                _updateTrouble = ex is InvalidOperationException ? ex.Message : "The update couldn't be saved on this PC. Nothing was changed.";
+                _updating = false;
+                _update.CleanUp();
+            }
+        });
     }
 
     // Folders come from the window, so they're checked: a real folder on this PC, and never one of Windows or of Theseus.

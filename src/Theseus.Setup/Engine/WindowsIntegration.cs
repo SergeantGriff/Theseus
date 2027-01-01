@@ -83,6 +83,19 @@ internal static class WindowsIntegration
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
     }
 
+    /// <summary>The version that's installed now, or null.</summary>
+    public static string? InstalledVersion
+    {
+        get
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(UninstallKey);
+            return File.Exists(UiExe) ? key?.GetValue("DisplayVersion") as string : null;
+        }
+    }
+
+    /// <summary>After a failed update: the line says the old version again.</summary>
+    public static void PutBackUninstallEntry() => WriteUninstallEntry(FileVersionInfo.GetVersionInfo(UiExe).ProductVersion ?? "", new DirectoryInfo(InstallDir).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length));
+
     public static void RemoveUninstallEntry() => Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
 
     /// <summary>What Theseus itself adds to Windows while it runs.</summary>
@@ -106,7 +119,7 @@ internal static class WindowsIntegration
     }
 
     /// <summary>Quarantine, records and logs. Only the service may change them, so an administrator first has to take them back.</summary>
-    public static List<string> DeleteData(SetupLog log)
+    public static List<string> DeleteData(SetupLog log, bool keepQuarantine = false, bool keepBackups = false)
     {
         if (!Directory.Exists(DataDir))
         {
@@ -115,11 +128,94 @@ internal static class WindowsIntegration
 
         Native.EnablePrivilege("SeTakeOwnershipPrivilege");
         Native.EnablePrivilege("SeRestorePrivilege");
-        TakeBack(new DirectoryInfo(DataDir), log);
-        return DeleteDirectory(DataDir);
+
+        // What's kept stays exactly as locked as it was, with the key that opens it again when Theseus is installed again.
+        var keep = new List<string>();
+        if (keepQuarantine && HasAny("quarantine", "*.locked"))
+        {
+            keep.Add("quarantine");
+        }
+
+        if (keepBackups && HasAny("backups", "*.zip"))
+        {
+            keep.Add("backups");
+        }
+
+        var data = new DirectoryInfo(DataDir);
+        if (keep.Count == 0)
+        {
+            TakeBack(data, log);
+            return DeleteDirectory(DataDir);
+        }
+
+        keep.AddRange(["key.bin", "key.bin.bak"]);
+        string rights = data.GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner).GetSecurityDescriptorSddlForm(AccessControlSections.Access | AccessControlSections.Owner);
+        var left = new List<string>();
+        TakeBack(data, log, inside: false);
+        try
+        {
+            foreach (var item in data.GetFileSystemInfos().Where(i => !keep.Contains(i.Name, StringComparer.OrdinalIgnoreCase)))
+            {
+                if (item is DirectoryInfo folder)
+                {
+                    if ((folder.Attributes & FileAttributes.ReparsePoint) == 0)
+                    {
+                        TakeBack(folder, log);
+                    }
+
+                    left.AddRange(DeleteDirectory(folder.FullName));
+                }
+                else
+                {
+                    TakeBack((FileInfo)item, log);
+                    Try(item.FullName, left, item.Delete);
+                }
+            }
+        }
+        finally
+        {
+            var before = new DirectorySecurity();
+            before.SetSecurityDescriptorSddlForm(rights, AccessControlSections.Access | AccessControlSections.Owner);
+            data.SetAccessControl(before);
+        }
+
+        log.Info("Kept: " + string.Join(", ", keep));
+        return left;
     }
 
-    private static void TakeBack(DirectoryInfo folder, SetupLog log)
+    private static bool HasAny(string folder, string files)
+    {
+        try
+        {
+            string path = Path.Combine(DataDir, folder);
+            return Directory.Exists(path) && Directory.EnumerateFiles(path, files).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true; // better keep it than lose it
+        }
+    }
+
+    private static void TakeBack(FileInfo file, SetupLog log)
+    {
+        var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+        try
+        {
+            var owner = new FileSecurity();
+            owner.SetOwner(administrators);
+            file.SetAccessControl(owner);
+            var rights = new FileSecurity();
+            rights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, AccessControlType.Allow));
+            file.SetAccessControl(rights);
+            file.Attributes = FileAttributes.Normal;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            log.Warn($"{file.Name} may stay behind: {ex.Message}");
+        }
+    }
+
+    private static void TakeBack(DirectoryInfo folder, SetupLog log, bool inside = true)
     {
         var administrators = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
         const InheritanceFlags all = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
@@ -130,8 +226,13 @@ internal static class WindowsIntegration
             folder.SetAccessControl(owner);
             var rights = new DirectorySecurity();
             rights.SetAccessRuleProtection(true, false);
-            rights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, all, PropagationFlags.None, AccessControlType.Allow));
+            rights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, inside ? all : InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
             folder.SetAccessControl(rights);
+            if (!inside)
+            {
+                return;
+            }
+
             foreach (var item in folder.GetFileSystemInfos())
             {
                 if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
@@ -139,18 +240,13 @@ internal static class WindowsIntegration
                     continue;
                 }
 
-                if (item is DirectoryInfo inside)
+                if (item is DirectoryInfo below)
                 {
-                    TakeBack(inside, log);
+                    TakeBack(below, log);
                 }
                 else if (item is FileInfo file)
                 {
-                    var fileOwner = new FileSecurity();
-                    fileOwner.SetOwner(administrators);
-                    file.SetAccessControl(fileOwner);
-                    var fileRights = new FileSecurity();
-                    fileRights.AddAccessRule(new FileSystemAccessRule(administrators, FileSystemRights.FullControl, AccessControlType.Allow));
-                    file.SetAccessControl(fileRights);
+                    TakeBack(file, log);
                 }
             }
         }
@@ -289,7 +385,7 @@ internal static class WindowsIntegration
     public static void RemoveOwnFolderAfterExit()
     {
         string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        string command = $"for /l %i in (1,1,60) do @(rmdir /s /q \"{InstallDir}\" 2>nul & if not exist \"{InstallDir}\" exit & \"{system}\\ping.exe\" -n 2 127.0.0.1 >nul)";
+        string command = $"for /l %i in (1,1,200) do @(rmdir /s /q \"{InstallDir}\" 2>nul & if not exist \"{InstallDir}\" exit & \"{system}\\ping.exe\" -n 2 127.0.0.1 >nul)";
         Process.Start(new ProcessStartInfo
         {
             FileName = Path.Combine(system, "cmd.exe"),

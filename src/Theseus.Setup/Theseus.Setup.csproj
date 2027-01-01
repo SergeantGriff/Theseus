@@ -4,7 +4,7 @@
     .NET Framework 4.8 comes with Windows 10 and 11, so the installer needs nothing else. Built twice:
       * without a package: Theseus.Setup.exe, which goes in the Theseus folder and uninstalls it;
       * with a package (-p:TheseusPayload=<zip> -p:TheseusPayloadSha256=<fingerprint>): the full installer.
-    Stage 1 has no installer pages yet. They come in stage 8.
+    Its windows are made from the same parts as Theseus's own, in src/Theseus.UI/Kit.
   -->
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
@@ -18,10 +18,9 @@
     <!-- Any processor, so that on 32-bit Windows it can open and say that Theseus needs 64-bit. -->
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="System.IO.Compression" />
-  </ItemGroup>
+  <Import Project="Parts.props" />
   <ItemGroup Condition="'$(TheseusPayload)' != ''">
     <EmbeddedResource Include="$(TheseusPayload)" LogicalName="payload.zip" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">

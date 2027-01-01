@@ -11,7 +11,10 @@ namespace Theseus.UI.Kit;
 /// </summary>
 internal static class Look
 {
-    private static readonly FontFamily BuiltIn = new(new Uri("pack://application:,,,/Theseus;component/"), "./Fonts/#Minecraft, Segoe UI, Segoe UI Symbol");
+    /// <summary>Where the pictures and fonts are: inside this program.</summary>
+    public static readonly string Home = $"pack://application:,,,/{typeof(Look).Assembly.GetName().Name};component/";
+
+    private static readonly FontFamily BuiltIn = new(new Uri(Home), "./Fonts/#Minecraft, Segoe UI, Segoe UI Symbol");
     private static bool _light;
     private static double _size = 1;
 

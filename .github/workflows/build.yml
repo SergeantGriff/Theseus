@@ -15,7 +15,7 @@ jobs:
   windows:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -79,3 +79,7 @@ jobs:
       - name: Attack the installed Theseus
         if: success() || failure()
         run: scripts/test-stage4.ps1
+
+      - name: Update Theseus and uninstall it with every choice
+        if: success() || failure()
+        run: scripts/test-stage8.ps1

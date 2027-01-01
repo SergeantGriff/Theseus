@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws every page of the installer and its small windows, with the examples from the drawings. Only for tests. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Theseus.SetupPictures</RootNamespace>
+    <StartupObject>Theseus.SetupPictures.Program</StartupObject>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <Import Project="..\Theseus.Setup\Parts.props" />
+  <ItemGroup>
+    <Compile Include="..\Theseus.Setup\*.cs;..\Theseus.Setup\Engine\*.cs;..\Theseus.Setup\Pages\*.cs" Link="Setup\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -17,7 +17,7 @@ internal sealed class ScanPage(Shell shell) : Page(shell)
     private AskedView[] _asked = [];
     private ModView[] _mods = [];
     private FoundPack[] _packs = [];
-    private bool _all, _running;
+    private bool _all, _running, _finished;
 
     protected override async Task<object?> Ask()
     {
@@ -39,7 +39,8 @@ internal sealed class ScanPage(Shell shell) : Page(shell)
     {
         bool was = _running;
         _running = _scan.Kind.Length > 0;
-        if (_running || (was && _scan.All > 0))
+        _finished = !_running && (was || _finished) && _scan.All > 0; // the results stay until the user presses Done
+        if (_running || _finished)
         {
             return Ui.Col(24, Ui.Head("Scan", _running ? "You can keep playing while this runs." : "The scan is done."), Running(), Results(), _asked.Length > 0 ? AskedFor() : null);
         }
@@ -54,7 +55,7 @@ internal sealed class ScanPage(Shell shell) : Page(shell)
         var buttons = _running ? Ui.Row(12, Ui.Button(_scan.Paused ? "Go on" : "Pause", () => Shell.Ask(Commands.PauseScan, new ScanPause(!_scan.Paused)), height: 44), _scan.Kind == "First scan" ? null : Ui.Button("Stop scan", () => Shell.Ask(Commands.StopScan), height: 44))
             : Ui.Row(12, Ui.Button("Done", () =>
             {
-                _scan = new ScanView();
+                _finished = false;
                 Again();
             }, gold: true, height: 44));
         var numbers = new Grid { Margin = new Thickness(-20, 0, 0, 0) };

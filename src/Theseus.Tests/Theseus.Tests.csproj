@@ -10,5 +10,6 @@
     <ProjectReference Include="..\Theseus.Opener\Theseus.Opener.csproj" />
     <ProjectReference Include="..\Theseus.Service\Theseus.Service.csproj" />
     <Compile Include="..\Theseus.Setup\Engine\Payload.cs" Link="Setup\Payload.cs" />
+    <Compile Include="..\Theseus.Setup\Engine\SetupOptions.cs" Link="Setup\SetupOptions.cs" />
   </ItemGroup>
 </Project>

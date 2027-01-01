@@ -460,7 +460,7 @@ Start-Sleep -Seconds 5
 
 # ---- 14. Uninstall, straight after an attack
 $null = Stop-Hard (Get-Id Theseus)
-$code = Invoke-Quiet "$installDir\Theseus.Setup.exe" "/uninstall /quiet /log `"$work\uninstall.log`""
+$code = Invoke-Quiet "$installDir\Theseus.Setup.exe" "/uninstall /quiet /backups delete /log `"$work\uninstall.log`""
 $null = Wait-For 60 { -not (Test-Path $installDir) }
 $left = @(Get-Item $installDir, "$installDir.*", $data, "$data.*", "$services\Theseus", "$services\TheseusGuard", "$traps\Theseus*", 'HKLM:\SYSTEM\CurrentControlSet\Control\SafeBoot\*\Theseus' -ErrorAction SilentlyContinue | ForEach-Object { "$_" })
 if ((Get-ItemProperty $run).Theseus) { $left += 'its line in the startup list' }

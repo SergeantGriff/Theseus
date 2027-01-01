@@ -186,7 +186,7 @@ internal static class Ui
 
     public static Image Picture(string file, double width, double height, bool sharp)
     {
-        var image = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Theseus;component/Assets/" + file)), Width = width, Height = height, Stretch = Stretch.Fill, VerticalAlignment = VerticalAlignment.Center };
+        var image = new Image { Source = new BitmapImage(new Uri(Look.Home + "Assets/" + file)), Width = width, Height = height, Stretch = Stretch.Fill, VerticalAlignment = VerticalAlignment.Center };
         RenderOptions.SetBitmapScalingMode(image, sharp ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
         return image;
     }

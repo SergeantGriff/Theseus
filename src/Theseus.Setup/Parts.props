@@ -1,0 +1,20 @@
+<Project>
+  <!-- What the installer is made of. The program that draws its pages for the tests uses the same. -->
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Net.Http" />
+    <!-- The shared parts are written for the window's project, which has these everywhere. -->
+    <Using Include="System" />
+    <Using Include="System.Collections.Generic" />
+    <Using Include="System.Linq" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Theseus.UI\Kit\*.cs" Link="Kit\%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Theseus.UI\SmallWindow.cs" Link="Kit\SmallWindow.cs" />
+    <Resource Include="$(MSBuildThisFileDirectory)..\..\assets\Theseus.ico" Link="Assets\Theseus.ico" />
+    <Resource Include="$(MSBuildThisFileDirectory)..\..\assets\shield.png" Link="Assets\shield.png" />
+    <Resource Include="$(MSBuildThisFileDirectory)..\..\assets\hero.png" Link="Assets\hero.png" />
+    <Resource Include="$(MSBuildThisFileDirectory)..\..\assets\fonts\*.otf" Link="Fonts\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\CREDITS.md" LogicalName="CREDITS.md" />
+  </ItemGroup>
+</Project>
