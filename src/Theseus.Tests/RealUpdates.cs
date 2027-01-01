@@ -10,7 +10,32 @@ namespace Theseus.Tests;
 /// </summary>
 internal static class RealUpdates
 {
-    private sealed record Version(string Mod, string Name, HashSet<string> Minecraft, HashSet<Ability> Own, List<LibraryAbilities> Libraries, HashSet<ulong> Shapes);
+    private sealed record Version(string Mod, string Name, HashSet<string> Minecraft, HashSet<Ability> Own, List<LibraryAbilities> Libraries, HashSet<ulong> Shapes, string Url);
+
+    // What exactly gives a mod an ability, so a person can judge whether it's really new.
+    private static async Task<string> Why(HttpClient web, Version version, List<Ability> gained)
+    {
+        using var data = new MemoryStream(await web.GetByteArrayAsync(version.Url));
+        var why = new List<string>();
+        new JarWalker(new Limits(), _ => { }, piece =>
+        {
+            if (piece.Kind != PieceKind.Code || piece.Jar.Parent is not null || ClassFile.Read(piece.Data) is not { } code)
+            {
+                return;
+            }
+
+            foreach (var (uses, texts, word) in code.Uses.Select(u => (new[] { u }, Array.Empty<string>(), u)).Concat(code.Texts.Select(t => (Array.Empty<string>(), new[] { t }, '"' + t + '"'))))
+            {
+                var found = new HashSet<Ability>();
+                Abilities.Find(new ClassFile { Name = code.Name, Texts = texts, UsedClasses = [], Calls = [], Uses = uses }, found);
+                if (found.Overlaps(gained))
+                {
+                    why.Add($"{string.Join(" ", found)}: {code.Name}: {(word.Length > 120 ? word[..120] : word)}");
+                }
+            }
+        }).Walk(data, "mod.jar");
+        return string.Join("\n        ", why.Distinct().Take(12));
+    }
 
     public static async Task Run(int mods, int versions)
     {
@@ -31,7 +56,7 @@ internal static class RealUpdates
                 using var data = new MemoryStream(await web.GetByteArrayAsync(url));
                 var seen = Look.At(data, "mod.jar").Portrait;
                 byte[] bytes = seen.Shapes;
-                history.Add(new Version(mod, name, minecraft, [.. seen.Own], [.. seen.Libraries], [.. Enumerable.Range(0, bytes.Length / 8).Select(i => BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(i * 8)))]));
+                history.Add(new Version(mod, name, minecraft, [.. seen.Own], [.. seen.Libraries], [.. Enumerable.Range(0, bytes.Length / 8).Select(i => BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(i * 8)))], url));
             }
 
             all.Add(history);
@@ -60,6 +85,10 @@ internal static class RealUpdates
                 if (gained.Count + packed.Count > 0)
                 {
                     Console.WriteLine($"      {after.Mod} {before.Name} to {after.Name}: {string.Join(", ", gained)} {string.Join(", ", packed.Select(l => l.Name + ": " + string.Join(" ", l.Abilities.Where(a => !could.Contains(a)))))}");
+                    if (gained.Count > 0)
+                    {
+                        Console.WriteLine("        " + await Why(web, after, gained));
+                    }
                 }
 
                 if (before.Shapes.Count >= 8 && after.Shapes.Count >= 8)
