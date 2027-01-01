@@ -19,7 +19,7 @@ internal sealed class PretendReader : IModReader
 
     /// <summary>A word that the rules suddenly find serious.</summary>
     public string NewRuleName { get; set; } = "new-rule";
-    public string NewRule { get; set; } = "\n";
+    public string? NewRule { get; set; }
 
     /// <summary>Stands still while it's reading until this is set.</summary>
     public ManualResetEventSlim Go { get; } = new(true);
@@ -44,7 +44,7 @@ internal sealed class PretendReader : IModReader
         record.OwnFlags = text.Contains("DANGEROUS") || text.Contains("KNOWN") ? [new Flag(ScanMethod.TheseusScanner, true, false, "test", "Steals saved passwords")]
             : text.Contains("REVIEW") ? [new Flag(ScanMethod.TheseusScanner, false, true, "test", "Names something thieves look for")]
             : text.Contains("WEAK") ? [new Flag(ScanMethod.TheseusScanner, false, false, "test", "Can download extra files")] : [];
-        if (text.Contains(NewRule))
+        if (NewRule is not null && text.Contains(NewRule))
         {
             record.OwnFlags.Add(new Flag(ScanMethod.TheseusScanner, true, false, "new", "Found by a new rule") { Rules = [NewRuleName] });
         }

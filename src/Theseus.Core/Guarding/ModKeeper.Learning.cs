@@ -61,9 +61,20 @@ public sealed partial class ModKeeper
             : new NewAbilities(own, [.. record.Hosts.Except(earlier.SelectMany(e => e.Hosts))], earlier[0].Version) { Libraries = libraries };
     }
 
-    // An update can be read before the version it replaces.
+    // An update can be read before the version it replaces. During the very first scan it can even be let in before that, and then
+    // it comes out again.
     private void CompareUpdates(ScanRecord earlier)
     {
+        if (!_memory.Data.FirstScanDone)
+        {
+            foreach (var mod in Mods.Values.Where(m => m is { WasHereBefore: false, Accepted: true, Record: { New: null, Trusted: null } } && m.Record.ModIds.Intersect(earlier.ModIds).Any()))
+            {
+                mod.Accepted = false;
+                mod.Record.New = FindNew(mod, mod.Record);
+                mod.Accepted = mod.Record.New is null;
+            }
+        }
+
         foreach (var mod in Mods.Values.Where(m => m.Record is { New: null, Trusted: null } && m.Record.ModIds.Intersect(earlier.ModIds).Any()))
         {
             mod.Record.New = FindNew(mod, mod.Record);
@@ -151,7 +162,7 @@ public sealed partial class ModKeeper
         }
 
         _dna.Save();
-        foreach (var mod in Mods.Values.Where(m => m.Record.LooksLike == record.Name))
+        foreach (var mod in Mods.Values.Where(m => m.Record.LooksLike == record.Name && !_dna.Data.Samples.Exists(s => s.Name == record.Name)))
         {
             mod.Record.LooksLike = "";
         }

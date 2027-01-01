@@ -11,6 +11,7 @@ internal static class LearningTests
     {
         Abilities();
         Updates(work);
+        UpdateFirst(work);
         Dna(work);
         Trial(work);
     }
@@ -107,6 +108,28 @@ internal static class LearningTests
         }
     }
 
+    private static void UpdateFirst(string work)
+    {
+        using var pc = new TestPc(work, installed: false);
+        pc.Put("map-1.jar", "gives=map v=1");
+        pc.Put("slow.jar", "gives=slow v=1");
+        pc.Reader.Go.Reset();
+        pc.Start();
+        pc.Clock.Now += TimeSpan.FromSeconds(2);
+        pc.Keeper.Step(); // one of them is being read now, and both wait
+        pc.Put("map-2.jar", "gives=map v=2 can=Internet");
+        for (int i = 0; i < 3; i++)
+        {
+            pc.Clock.Now += TimeSpan.FromSeconds(2);
+            pc.Keeper.LookNow();
+            pc.Keeper.Step();
+        }
+
+        pc.Reader.Go.Set();
+        pc.Run(20);
+        Checks.That("and when the update passes its scans before the old version was read", pc.InMods.Contains("map-1.jar") && pc.InMods.Contains("map-2.jar.disabled") && pc.Notices.Any(n => n.Kind == NoticeKind.NewAbility), pc.State);
+    }
+
     private static bool Again(TestPc pc)
     {
         pc.Keeper.FullScan();
@@ -185,7 +208,7 @@ internal static class LearningTests
         second.Run();
         Checks.That("when another new rule flags the same mod, that one goes on trial too", second.InMods is ["fine.jar"] && second.Keeper.Show((m, _, _) => string.Join(",", m.Trial.Keys)) == "another-rule", second.State);
         second.Keeper.Dispose();
-        (second.Reader.NewRule, second.Reader.RulesVersion) = ("\n", "3");
+        (second.Reader.NewRule, second.Reader.RulesVersion) = (null, "3");
         second.Start();
         second.Run();
         Checks.That("when the next version of the rules is right again, the trial ends by itself", second.Keeper.Show((m, _, _) => m.Trial.Count) == 0 && second.InMods is ["fine.jar"], second.State);

@@ -10,7 +10,7 @@ namespace Theseus.Tests;
 /// </summary>
 internal static class RealUpdates
 {
-    private sealed record Version(string Mod, string Name, HashSet<Ability> Own, List<LibraryAbilities> Libraries, HashSet<ulong> Shapes);
+    private sealed record Version(string Mod, string Name, HashSet<string> Minecraft, HashSet<Ability> Own, List<LibraryAbilities> Libraries, HashSet<ulong> Shapes);
 
     public static async Task Run(int mods, int versions)
     {
@@ -23,15 +23,15 @@ internal static class RealUpdates
         {
             using var list = JsonDocument.Parse(await web.GetStringAsync($"https://api.modrinth.com/v2/project/{mod}/version?loaders=[\"fabric\"]"));
             var files = list.RootElement.EnumerateArray().Where(v => v.GetProperty("version_type").GetString() == "release").OrderBy(v => v.GetProperty("date_published").GetDateTime()).TakeLast(versions)
-                .Select(v => (Name: v.GetProperty("version_number").GetString()!, File: v.GetProperty("files").EnumerateArray().OrderByDescending(f => f.GetProperty("primary").GetBoolean()).First()))
-                .Where(v => v.File.GetProperty("size").GetInt64() < 40 << 20).Select(v => (v.Name, Url: v.File.GetProperty("url").GetString()!)).ToList();
+                .Select(v => (Name: v.GetProperty("version_number").GetString()!, Minecraft: v.GetProperty("game_versions").EnumerateArray().Select(g => g.GetString()!).ToHashSet(), File: v.GetProperty("files").EnumerateArray().OrderByDescending(f => f.GetProperty("primary").GetBoolean()).First()))
+                .Where(v => v.File.GetProperty("size").GetInt64() < 40 << 20).Select(v => (v.Name, v.Minecraft, Url: v.File.GetProperty("url").GetString()!)).ToList();
             var history = new List<Version>();
-            foreach (var (name, url) in files)
+            foreach (var (name, minecraft, url) in files)
             {
                 using var data = new MemoryStream(await web.GetByteArrayAsync(url));
                 var seen = Look.At(data, "mod.jar").Portrait;
                 byte[] bytes = seen.Shapes;
-                history.Add(new Version(mod, name, [.. seen.Own], [.. seen.Libraries], [.. Enumerable.Range(0, bytes.Length / 8).Select(i => BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(i * 8)))]));
+                history.Add(new Version(mod, name, minecraft, [.. seen.Own], [.. seen.Libraries], [.. Enumerable.Range(0, bytes.Length / 8).Select(i => BinaryPrimitives.ReadUInt64BigEndian(bytes.AsSpan(i * 8)))]));
             }
 
             all.Add(history);
@@ -44,8 +44,14 @@ internal static class RealUpdates
             var others = all.Where(h => h != history).SelectMany(h => h).SelectMany(v => v.Libraries).Select(l => l.Print).ToHashSet();
             for (int i = 1; i < history.Count; i++)
             {
+                // An update is for the same Minecraft. Mods often come out for several at once.
+                var after = history[i];
+                if (history.Take(i).LastOrDefault(v => v.Minecraft.Overlaps(after.Minecraft)) is not { } before)
+                {
+                    continue;
+                }
+
                 updates++;
-                var (before, after) = (history[i - 1], history[i]);
                 var gained = after.Own.Except(before.Own).ToList();
                 var could = before.Own.Concat(before.Libraries.SelectMany(l => l.Abilities)).ToHashSet();
                 var packed = after.Libraries.Where(l => !others.Contains(l.Print) && l.Abilities.Any(a => !could.Contains(a))).ToList();

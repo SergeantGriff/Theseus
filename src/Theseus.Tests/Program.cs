@@ -73,7 +73,7 @@ try
     ScannerTests.Rules();
     if (args.Contains("--updates"))
     {
-        await RealUpdates.Run(25, 9);
+        await RealUpdates.Run(25, 16);
     }
 
     string holding = Path.Combine(work, "holding");
