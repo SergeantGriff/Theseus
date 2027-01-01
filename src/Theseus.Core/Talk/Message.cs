@@ -67,6 +67,10 @@ public static class Commands
     public const string FullScan = "scan.full", PauseScan = "scan.pause", StopScan = "scan.stop";
     public const string Updates = "updates", CheckUpdates = "updates.check", UpdateMods = "updates.install", SkipUpdate = "updates.skip", GoBack = "updates.goBack", PlayWithOld = "game.playWithOld";
     public const string Backups = "backups", BackUpNow = "backups.now", RestoreSettings = "backups.restore", ChangedSettings = "backups.changes", CrashPack = "crashPack";
+    public const string Mods = "mods", Mod = "mod", ScanMod = "mod.scan", History = "history";
+    public const string ScanProgress = "scan.progress", ScanTime = "scan.time", ScanFolder = "scan.folder", ScanFiles = "scan.files", AskedFiles = "scan.asked", Packs = "scan.packs", Waiting = "game.waiting";
+    public const string Usage = "usage", Parts = "parts", CheckParts = "parts.check", PartsLater = "parts.later", PartsDetails = "parts.details";
+    public const string SelfTest = "test", Report = "report", DeleteLogs = "logs.delete", Recommended = "settings.recommended";
     public const string Pause = "pause", Resume = "resume";
 
     /// <summary>Windows asked the user about a window that wants to lower the protection, and they said yes.</summary>
@@ -103,6 +107,17 @@ public sealed record CopyChoice(string Id);
 /// <summary>Everything the Mods page shows about updates.</summary>
 public sealed record UpdatesAnswer(IReadOnlyList<Updating.ModUpdate> Updates, IReadOnlyList<Updating.OldVersion> Old, DateTime? Checked);
 
+public sealed record PathsChoice(List<string> Paths);
+
+/// <param name="All">Every result, not only the flagged ones.</param>
+public sealed record ResultsChoice(bool All);
+
+public sealed record DaysChoice(int Days);
+
+public sealed record ScanTimeAnswer(int Mods, int? Seconds);
+
+public sealed record PartsAnswer(IReadOnlyList<Updating.PartView> Parts, DateTime? Checked, string NewTheseus);
+
 /// <param name="Different">How many settings are different now. Null when the copy is damaged.</param>
 public sealed record CopyAnswer(Backups.SettingsCopy Copy, int? Different);
 
@@ -128,6 +143,25 @@ public sealed record StatusAnswer
 
     /// <summary>Parts that should be on but don't work right now, in plain words.</summary>
     public List<string> Broken { get; init; } = [];
+
+    /// <summary>"Theseus scanner", "VirusTotal" and "Modrinth records", with Working, Not working or Off.</summary>
+    public Dictionary<string, string> Methods { get; init; } = [];
+    public int Installed { get; init; }
+    public DateTime? LastFullScan { get; init; }
+    public DateTime? NextScan { get; init; }
+
+    /// <summary>The mods that wait for the user.</summary>
+    public IReadOnlyList<Guarding.ModView> Attention { get; init; } = [];
+
+    /// <summary>A dangerous mod ran, and the user hasn't closed that warning.</summary>
+    public bool DangerousRan { get; init; }
+
+    /// <summary>The scan that's running now, or empty.</summary>
+    public string Scan { get; init; } = "";
+    public bool HasVirusTotalKey { get; init; }
+    public bool VirusTotalKeyWorks { get; init; }
+    public bool HasCurseForgeKey { get; init; }
+    public Dictionary<string, DateTime> SiteDates { get; init; } = [];
     public bool Playing { get; init; }
     public int InQuarantine { get; init; }
     public int Held { get; init; }

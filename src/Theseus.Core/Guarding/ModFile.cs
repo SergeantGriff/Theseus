@@ -41,6 +41,9 @@ public sealed class ModFile : IDisposable
     /// <param name="toMove">True when it has to be renamed or deleted. That fails while the game is using it.</param>
     public static ModFile Open(string path, bool toMove) => UserRights.Run(() => OpenNow(path, toMove));
 
+    /// <summary>Opens one of Theseus's own files, only to read it. The user can't do that.</summary>
+    internal static ModFile OpenOwn(string path) => new(path, File.OpenHandle(path, options: FileOptions.SequentialScan), null);
+
     /// <summary>Whether anything has that name.</summary>
     public static bool Exists(string path) => UserRights.Run(() => Path.Exists(path));
 

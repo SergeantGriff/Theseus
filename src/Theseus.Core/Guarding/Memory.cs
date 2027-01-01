@@ -22,6 +22,10 @@ public sealed class KnownMod
     /// <summary>The user plays without it while it's being scanned.</summary>
     public bool PlayWithout { get; set; }
 
+    /// <summary>When it came in, and whether it took the place of another version.</summary>
+    public DateTime? Added { get; set; }
+    public bool IsUpdate { get; set; }
+
     /// <summary>The last time Minecraft started with it.</summary>
     public DateTime? Ran { get; set; }
 
@@ -35,6 +39,9 @@ public sealed class KnownMod
     /// <summary>New scanning rules are being tried on it, before any new mod.</summary>
     public bool OnTrial { get; set; }
     public bool AskModrinthAgain { get; set; }
+
+    /// <summary>What the History page last said about its result.</summary>
+    public string Written { get; set; } = "";
 
     /// <summary>What the last notification about it said, so the same news never comes twice.</summary>
     public string Told { get; set; } = "";
@@ -61,6 +68,8 @@ public sealed class Memory
     public bool FirstScanDone { get; set; }
 
     public List<Notice> Notices { get; set; } = [];
+
+    public DateTime? LastFullScan { get; set; }
 
     /// <summary>The scanning rules that the mods were last read with.</summary>
     public string RulesVersion { get; set; } = "";
@@ -115,7 +124,10 @@ public enum NoticeKind
     ModUpdates,
 
     /// <summary>Settings are different after a crash.</summary>
-    SettingsChanged
+    SettingsChanged,
+
+    /// <summary>Theseus, or a project it's built from, has a newer version.</summary>
+    TheseusUpdates
 }
 
 /// <summary>

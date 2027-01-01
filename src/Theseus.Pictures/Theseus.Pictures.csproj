@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Draws every page, notification and small window with the examples from the drawings, and clicks everything in them. Only for tests. -->
+  <PropertyGroup>
+    <RootNamespace>Theseus.Pictures</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Theseus.UI\Theseus.UI.csproj" />
+  </ItemGroup>
+</Project>

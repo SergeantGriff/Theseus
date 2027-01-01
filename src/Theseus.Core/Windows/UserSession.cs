@@ -83,7 +83,8 @@ public sealed class UserSession : IDisposable
         return users;
     }
 
-    public static readonly Guid Downloads = new("374de290-123f-4565-9164-39c4925e467b"), AppData = new("3eb685db-65f9-4cf6-a03a-e3ef65729f3d"), Profile = new("5e6c858f-0e22-4760-9afe-ea3317b67173");
+    public static readonly Guid Downloads = new("374de290-123f-4565-9164-39c4925e467b"), AppData = new("3eb685db-65f9-4cf6-a03a-e3ef65729f3d"), Profile = new("5e6c858f-0e22-4760-9afe-ea3317b67173"),
+        LocalAppData = new("f1b32785-6fba-4fcf-9d55-7b8e7f157091");
 
     /// <summary>One of the user's own folders, wherever they moved it. Null when they aren't logged in.</summary>
     public string? Folder(Guid which)

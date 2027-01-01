@@ -144,7 +144,7 @@ public static partial class CrashPack
     }
 
     /// <summary>The addresses and names in Minecraft's server list. It's a small file of Minecraft's own kind, and only its texts matter.</summary>
-    internal static List<string> ServersIn(byte[] list)
+    public static List<string> ServersIn(byte[] list)
     {
         // Each text is: 8, how long its name is, its name, how long it is, and the text itself.
         var found = new List<string>();

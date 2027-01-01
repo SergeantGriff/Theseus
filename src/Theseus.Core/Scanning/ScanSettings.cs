@@ -12,4 +12,7 @@ public sealed record ScanSettings
 
     /// <summary>Sites the user trusts, on top of Modrinth and CurseForge.</summary>
     public IReadOnlyList<string> TrustedSites { get; init; } = [];
+
+    /// <summary>"modrinth.com" or "curseforge.com", when the user doesn't trust one of those any more.</summary>
+    public IReadOnlyList<string> RemovedSites { get; init; } = [];
 }

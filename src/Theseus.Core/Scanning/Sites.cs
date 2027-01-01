@@ -34,13 +34,18 @@ public static class Sites
     /// <param name="site">The site's name, such as cdn.modrinth.com.</param>
     /// <param name="alsoTrusted">Sites the user added.</param>
     /// <param name="imitated">The real site, when this one pretends to be it.</param>
-    public static SiteStanding Look(string site, IEnumerable<string> alsoTrusted, out string imitated)
+    public static SiteStanding Look(string site, IEnumerable<string> alsoTrusted, out string imitated, IReadOnlyCollection<string>? removed = null)
     {
         imitated = "";
         site = Clean(site);
         if (site.Length == 0)
         {
             return SiteStanding.Unknown;
+        }
+
+        if (removed is { Count: > 0 } && BuiltIn.Any(b => Belongs(site, b.Site) && removed.Contains(b.Real)))
+        {
+            return SiteStanding.Unfamiliar; // the real one, and the user doesn't trust it
         }
 
         if (BuiltIn.Any(b => Belongs(site, b.Site)) || alsoTrusted.Any(t => Belongs(site, Clean(t))))
@@ -65,6 +70,14 @@ public static class Sites
         }
 
         return SiteStanding.Unfamiliar;
+    }
+
+    /// <summary>A site's name as the user typed it, or null when it isn't one.</summary>
+    public static string? FromUser(string text)
+    {
+        text = text.Trim();
+        text = Uri.TryCreate(text.Contains("://", StringComparison.Ordinal) ? text : "https://" + text, UriKind.Absolute, out var address) ? Clean(address.IdnHost) : "";
+        return text.Length is > 3 and <= 253 && text.Contains('.') && !text.EndsWith('.') && Uri.CheckHostName(text) == UriHostNameType.Dns ? text : null;
     }
 
     private static bool Belongs(string site, string to) => to.Length > 0 && (site == to || site.EndsWith("." + to, StringComparison.Ordinal));

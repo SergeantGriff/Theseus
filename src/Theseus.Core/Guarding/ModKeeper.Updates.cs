@@ -147,7 +147,7 @@ public sealed partial class ModKeeper
             _updates.Data.Job = new SwapJob
             {
                 IsGoingBack = true,
-                Mods = [new Swap { Old = path, OldSha256 = sha, New = old.Path, NewSha256 = old.Sha256, From = from, Settings = _swapper.SavedSettings(old), Save = new OldVersion { Id = Guid.NewGuid().ToString("N"), Path = old.Path, ModIds = old.ModIds, Name = old.Name } }]
+                Mods = [new Swap { Old = path, OldSha256 = sha, New = old.Path, NewSha256 = old.Sha256, From = from, Settings = _swapper.SavedSettings(old), Save = new OldVersion { Id = Guid.NewGuid().ToString("N"), Version = old.Version, Path = old.Path, ModIds = old.ModIds, Name = old.Name } }]
             };
             if (old.ReplacedBy.Length > 0 && !_updates.Data.Skipped.Contains(old.ReplacedBy))
             {
@@ -626,6 +626,8 @@ public sealed partial class ModKeeper
             if (Mods.TryGetValue(mod.NewSha256, out var known))
             {
                 known.IsMod = true;
+                (known.Added, known.IsUpdate) = (Now, true);
+                Write(known, HistoryColor.Green, job.IsGoingBack ? $"Went back to {mod.Save.Version}." : $"Updated to {(known.Record.Version.Length > 0 ? known.Record.Version : Path.GetFileName(mod.New))}. Clean.");
             }
 
             _log($"{(job.IsGoingBack ? "went back to" : "updated to")} {Path.GetFileName(mod.New)}");

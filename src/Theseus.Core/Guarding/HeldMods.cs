@@ -206,5 +206,5 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
         return null;
     }
 
-    internal static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    public static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
