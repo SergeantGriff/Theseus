@@ -59,10 +59,8 @@ internal sealed class PerformancePage(Shell shell) : Page(shell)
         }
 
         AutomationProperties.SetName(bars, $"{name} over the last hour");
-        var below = new Grid { Margin = new Thickness(0, 8, 0, 0) };
-        below.Children.Add(Ui.At(Ui.Text("An hour ago", Look.Quiet), HorizontalAlignment.Left));
-        below.Children.Add(Ui.At(Ui.Text(cause.Length > 0 ? "Raised: " + cause : "", Look.Quiet), HorizontalAlignment.Center));
-        below.Children.Add(Ui.At(Ui.Text("Now", Look.Quiet), HorizontalAlignment.Right));
+        var below = Ui.Row(0, Ui.Text("An hour ago", Look.Quiet), Ui.Space(), Ui.Text(cause.Length > 0 ? "Raised: " + cause : "", Look.Quiet), Ui.Space(), Ui.Text("Now", Look.Quiet));
+        below.Margin = new Thickness(0, 8, 0, 0);
         return Ui.Panel(Ui.Col(0, Ui.Row(16, Ui.Grow(Ui.H2(name)), big), bars, below), bottom: 16);
     }
 }

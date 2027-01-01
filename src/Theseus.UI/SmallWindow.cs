@@ -55,7 +55,9 @@ internal class SmallWindow : Window
         body.Margin = new Thickness(40);
         body.Effect = Shadow();
         double most = SystemParameters.WorkArea.Height - 20;
-        Content = new ScrollViewer { Content = body, MaxHeight = most, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var view = Ui.Scroll(body);
+        view.MaxHeight = most;
+        Content = view;
     }
 
     public static DropShadowEffect Shadow() => new() { BlurRadius = 26, ShadowDepth = 10, Direction = 270, Opacity = Look.IsLight ? 0.3 : 0.6, Color = Colors.Black };
@@ -69,6 +71,15 @@ internal class SmallWindow : Window
     /// <summary>A darker part inside a window or a notification.</summary>
     public static PixelBox Inner(UIElement what, double x = 20, double y = 6) => Ui.Box(Look.PopPanel, 4, Ui.Pad(x, y), what);
 
-    /// <summary>Buttons next to each other, equally wide.</summary>
-    public static Flex Buttons(params UIElement[] buttons) => Ui.Row(12, [.. buttons.Select(b => Ui.Grow(b))]);
+    /// <summary>Buttons next to each other, equally wide unless one needs more.</summary>
+    public static Flex Buttons(params UIElement[] buttons)
+    {
+        var all = new Flex { Row = true, Gap = 12, Keep = true };
+        foreach (var button in buttons)
+        {
+            all.Children.Add(Ui.Grow(button));
+        }
+
+        return all;
+    }
 }

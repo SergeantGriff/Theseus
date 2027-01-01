@@ -67,13 +67,13 @@ internal sealed class ProtectionPage(Shell shell) : Page(shell)
 
     private PixelBox Strictness(int now)
     {
-        var levels = new Grid();
+        var levels = new Grid { Margin = new Thickness(-4, 0, -4, 0) };
         for (int i = 1; i <= 7; i++)
         {
             int level = i;
             bool here = i == now;
             levels.ColumnDefinitions.Add(new ColumnDefinition());
-            var button = new PixelButton { Content = new TextBlock(Ui.Count(i, here ? Look.OnAccent : Look.ButtonText)) { FontSize = Look.Size(18) }, Fill = here ? Look.Accent : Look.Button, Height = 44, Margin = new Thickness(i > 1 ? 8 : 0, 0, 0, 0) };
+            var button = new PixelButton { Content = new TextBlock(Ui.Count(i, here ? Look.OnAccent : Look.ButtonText)) { FontSize = Look.Size(18) }, Fill = here ? Look.Accent : Look.Button, Height = 44, Margin = new Thickness(4, 0, 4, 0) };
             AutomationProperties.SetName(button, $"Level {i}{(here ? ", chosen" : "")}");
             button.Click += (_, _) => Shell.Set(s => s with { Strictness = level });
             Grid.SetColumn(button, i - 1);

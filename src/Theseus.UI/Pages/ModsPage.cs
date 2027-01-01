@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Theseus.Core.Guarding;
@@ -132,7 +133,7 @@ internal sealed class ModsPage : Page
             var list = new StackPanel();
             foreach (var mod in shown)
             {
-                list.Children.Add(Row(mod, mod == chosen));
+                list.Children.Add(Row(mod, mod == chosen, mod == shown[^1]));
             }
 
             yield return Ui.Columns(24, false, (new GridLength(1, GridUnitType.Star), Ui.Box(Look.Panel, 8, Ui.Pad(0, 8), list)), (new GridLength(420), chosen is null ? new Border() : Details(chosen)));
@@ -143,17 +144,29 @@ internal sealed class ModsPage : Page
 
     private static string NameOf(string folder) => System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(folder) ?? folder) is { Length: > 0 } name ? name : folder;
 
-    private FrameworkElement Row(ModView mod, bool here)
+    private FrameworkElement Row(ModView mod, bool here, bool last)
     {
         var (word, color) = Words.Rating(mod);
-        PixelBox? update = mod.Update is { } u && u.Step != UpdateStep.Stopped ? Ui.Box(Look.Accent, 4, Ui.Pad(10, 6), Ui.Text(u.Wanted ? "Updating" : "Update", Look.OnAccent)) : null;
-        if (update is not null)
+        PixelButton? update = null;
+        if (mod.Update is { } u && u.Step != UpdateStep.Stopped)
         {
-            update.VerticalAlignment = VerticalAlignment.Center;
+            update = Ui.Button(u.Wanted ? "Updating" : "Update", () =>
+            {
+                if (u.Page.Length > 0)
+                {
+                    Shell.Browse(u.Page);
+                }
+                else if (!u.Wanted)
+                {
+                    Shell.Ask(Commands.UpdateMods, new UpdateChoice([u.Path]));
+                }
+            }, gold: true, height: 36, x: 10);
+            update.Click += (_, e) => e.Handled = true; // it's inside the row, which would open the details as well
+            AutomationProperties.SetName(update, (u.Wanted ? "Updating " : "Update ") + mod.Name);
         }
 
         var inside = Ui.Row(16, Ui.Dot(color), Ui.Grow(Ui.Two(mod.Name, Words.Below(mod))), update, Ui.Text(word, color));
-        return new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, 2), Child = Ui.RowButton($"{mod.Name}, {word}", inside, Ui.Pad(20, 12), here, () =>
+        return new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, last ? 0 : 2), Background = here ? Look.Chosen : Brushes.Transparent, Child = Ui.RowButton($"{mod.Name}, {word}", inside, Ui.Pad(20, 12), false, () =>
         {
             _chosen = mod.Sha256;
             Again();
@@ -259,8 +272,13 @@ internal sealed class ModsPage : Page
         var list = new StackPanel();
         foreach (var q in _quarantine)
         {
-            var tick = new Tick("Select " + q.Name, _ticked.Contains(q.Id), false, Look.Accent, Look.Panel, on =>
+            var tick = new Tick("Select " + q.Name, _ticked.Count > 0 ? _ticked.Contains(q.Id) : q == chosen, false, Look.Accent, Look.Panel, on =>
             {
+                if (on && _ticked.Count == 0)
+                {
+                    _ticked.Add(chosen.Id);
+                }
+
                 _ = on ? _ticked.Add(q.Id) : _ticked.Remove(q.Id);
                 Again();
             });

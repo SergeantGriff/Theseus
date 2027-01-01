@@ -186,7 +186,9 @@ internal sealed class NoticeCenter : IDisposable
         shown.Body = Frame(card);
         shown.Body.Margin = new Thickness(Edge, Edge, Edge, Edge + 4);
         shown.Body.Effect = SmallWindow.Shadow();
-        shown.Window.Content = new ScrollViewer { Content = shown.Body, MaxHeight = SystemParameters.WorkArea.Height, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        var view = Ui.Scroll(shown.Body);
+        view.MaxHeight = SystemParameters.WorkArea.Height;
+        shown.Window.Content = view;
         AutomationProperties.SetName(shown.Window, card.Title);
     }
 

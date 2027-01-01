@@ -81,7 +81,7 @@ internal sealed class HistoryPage : Page
         foreach (var line in lines)
         {
             var inside = Ui.Row(16, Ui.Dot(Words.Color(line.Color)), Ui.Grow(Ui.Two(line.Name, line.Text)), Ui.Text(When.Time(line.When), Look.Quiet));
-            list.Children.Add(new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, line == lines[^1] ? 0 : 2), Child = Ui.RowButton($"{line.Name}. {line.Text}", inside, Ui.Pad(20, 12), line == _chosen, async () =>
+            list.Children.Add(new Border { BorderBrush = Look.Line, BorderThickness = new Thickness(0, 0, 0, line == lines[^1] ? 0 : 2), Background = line == _chosen ? Look.Chosen : System.Windows.Media.Brushes.Transparent, Child = Ui.RowButton($"{line.Name}. {line.Text}", inside, Ui.Pad(20, 12), false, async () =>
             {
                 _chosen = line;
                 _about = line.Mod.Length > 0 && Brain.Connected ? await Shell.Do<ModView>(Commands.Mod, new ModChoice(line.Mod)) : null;

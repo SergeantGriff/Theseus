@@ -47,12 +47,12 @@ internal static class Words
 
     public static System.Windows.UIElement Engines(ModView mod, string ending = "")
     {
-        var color = mod.Rating == ModRating.Dangerous ? Look.RedText : Look.OrangeText;
+        bool red = mod.Rating == ModRating.Dangerous;
         return mod.Engines switch
         {
             null => Ui.Text("No answer yet", line: 25),
             0 => Ui.Text("Never seen it", line: 25),
-            { } all => mod.EnginesFlagged == 0 ? Ui.Mixed(null, 25, Ui.Count(0), $" of {all} engines{ending}") : Ui.Mixed(color, 25, Ui.Count(mod.EnginesFlagged), $" of {all} engines{ending}")
+            { } all => mod.EnginesFlagged == 0 ? Ui.Mixed(null, 25, Ui.Count(0), $" of {all} engines{ending}") : Ui.Mixed(red ? null : Look.OrangeText, 25, Ui.Count(mod.EnginesFlagged, red ? Look.RedText : null), $" of {all} engines{ending}")
         };
     }
 }

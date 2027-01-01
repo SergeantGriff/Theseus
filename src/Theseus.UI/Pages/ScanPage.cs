@@ -58,20 +58,20 @@ internal sealed class ScanPage(Shell shell) : Page(shell)
                 Again();
             }, gold: true, height: 44));
         var numbers = new Grid { Margin = new Thickness(-20, 0, 0, 0) };
-        void Number(object n, string more, string what, Brush color)
+        void Number(object n, int? all, string what, Brush color)
         {
             numbers.ColumnDefinitions.Add(new ColumnDefinition());
-            var big = Ui.Mixed(color, 0, Ui.Count(n, color), more);
+            var big = all is null ? Ui.Mixed(color, 0, Ui.Count(n, color)) : Ui.Mixed(color, 0, Ui.Count(n, color), " of ", Ui.Count(all, color));
             big.FontSize = Look.Size(36);
             var cell = new Border { Padding = new Thickness(20, 0, 0, 0), BorderBrush = Look.Line, BorderThickness = new Thickness(2, 0, 0, 0), Child = Ui.Col(0, big, Ui.Text(what, Look.Quiet)) };
             Grid.SetColumn(cell, numbers.Children.Count);
             numbers.Children.Add(cell);
         }
 
-        Number(_scan.Done, $" of {_scan.All}", "mods scanned", Look.Title);
-        Number(_scan.Clean, "", "clean", Look.GreenText);
-        Number(_scan.Suspicious, "", "suspicious", Look.OrangeText);
-        Number(_scan.Dangerous, "", "dangerous", Look.RedText);
+        Number(_scan.Done, _scan.All, "mods scanned", Look.Title);
+        Number(_scan.Clean, null, "clean", Look.GreenText);
+        Number(_scan.Suspicious, null, "suspicious", Look.OrangeText);
+        Number(_scan.Dangerous, null, "dangerous", Look.RedText);
         return Ui.Panel(Ui.Col(18, Ui.Row(12, Ui.Grow(Ui.H2(_running ? _scan.Kind : "Finished")), buttons), Ui.Progress(_scan.All == 0 ? 0 : _scan.Done / (double)_scan.All, 16, "Scan progress"),
             _running ? Ui.Row(12, Ui.Grow(Ui.Text(_scan.Paused ? "Paused" : _scan.Current.Length > 0 ? "Scanning " + _scan.Current : "Starting", Look.Quiet)), Ui.Text(_scan.Paused ? "" : _scan.SecondsLeft is { } left ? When.About(left) + " left" : "Waiting for VirusTotal", Look.Quiet)) : null, numbers), 22, 22, 22);
     }

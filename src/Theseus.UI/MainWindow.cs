@@ -153,7 +153,7 @@ internal sealed class MainWindow : Window
         }
 
         _place.Content = null;
-        Content = Ui.Columns(0, true, (new GridLength(284), _menu), (new GridLength(1, GridUnitType.Star), _place));
+        Content = new Fit { Least = 1240, Child = Ui.Columns(0, true, (new GridLength(284), _menu), (new GridLength(1, GridUnitType.Star), _place)) };
         DrawMenu();
         DarkTitle();
         _again = true;
@@ -162,7 +162,8 @@ internal sealed class MainWindow : Window
     private void DrawMenu()
     {
         var all = new StackPanel { Margin = new Thickness(14, 22, 14, 22) };
-        var name = Ui.Text("Theseus", Look.Title, 27);
+        var name = Ui.Text("Theseus", Look.Title);
+        name.FontSize = 27; // it belongs to the picture
         var top = Ui.Row(22, Ui.Picture("hero.png", 90, 137, sharp: false), name);
         top.Margin = new Thickness(2, 0, 2, 22);
         all.Children.Add(top);

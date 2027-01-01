@@ -103,7 +103,7 @@ internal static class Ui
     /// <summary>A quiet name on the left and what belongs to it on the right.</summary>
     public static Grid Fact(string name, UIElement value, double width = 130, double gap = 12)
     {
-        var grid = Columns(gap, false, (new GridLength(width), Text(name, Look.Quiet, line: 25)), (new GridLength(1, GridUnitType.Star), value));
+        var grid = Columns(gap, false, (new GridLength(Math.Max(width, Look.Size(width))), Text(name, Look.Quiet, line: 25)), (new GridLength(1, GridUnitType.Star), value));
         AutomationProperties.SetName(grid, name);
         return grid;
     }
@@ -199,7 +199,7 @@ internal static class Ui
     {
         var button = new PixelButton
         {
-            Content = new TextBlock { Text = text, Foreground = gold ? Look.OnAccent : Look.ButtonText, FontFamily = Look.Main, FontSize = Look.Size(18), TextTrimming = TextTrimming.CharacterEllipsis },
+            Content = new TextBlock { Text = text, Foreground = gold ? Look.OnAccent : Look.ButtonText, FontFamily = Look.Main, FontSize = Look.Size(18), TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
             Fill = gold ? Look.Accent : Look.Button, MinHeight = height, Padding = Pad(x, 0), VerticalAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(button, text);
@@ -210,7 +210,7 @@ internal static class Ui
     /// <summary>Words that open something.</summary>
     public static PixelButton Link(string text, Action click, Brush? color = null)
     {
-        var button = new PixelButton { Content = Text(text, color ?? Look.Quiet), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        var button = new PixelButton { Content = Text(text, color ?? Look.Quiet), Fill = Brushes.Transparent, FillOver = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
         AutomationProperties.SetName(button, text);
         button.Click += (_, _) => click();
         return button;
@@ -281,6 +281,7 @@ internal static class Ui
         AutomationProperties.SetName(box, name);
         var shown = Text(hint, many ? Look.Quiet : Look.Faint, line: many ? 27 : 0);
         shown.IsHitTestVisible = false;
+        shown.TextWrapping = many ? TextWrapping.Wrap : TextWrapping.NoWrap;
         shown.Margin = new Thickness(2, 0, 0, 0);
         shown.VerticalAlignment = many ? VerticalAlignment.Top : VerticalAlignment.Center;
         shown.Visibility = text.Length == 0 ? Visibility.Visible : Visibility.Hidden;

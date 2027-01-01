@@ -37,7 +37,7 @@ internal sealed class DashboardPage(Shell shell) : Page(shell)
 
         var (title, below, color) = State(s);
         var top = Ui.Row(26, Ui.Shield(132), Ui.Grow(Ui.Col(8, Ui.H1(title), Ui.Text(below, color, line: 27))),
-            new Border { Width = 226, Child = Ui.Col(16, Ui.Button(s.Scan.Length > 0 ? "See the scan" : "Scan with Theseus", () =>
+            new Border { MinWidth = 226, Child = Ui.Col(16, Ui.Button(s.Scan.Length > 0 ? "See the scan" : "Scan with Theseus", () =>
             {
                 if (s.Scan.Length == 0)
                 {
