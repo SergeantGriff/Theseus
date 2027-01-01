@@ -73,6 +73,9 @@ public interface IModReader
 
     /// <summary>Whether a file from Downloads is a mod or a modpack at all.</summary>
     bool IsMod(PrivateCopy copy, CancellationToken stop = default);
+
+    /// <summary>Changes when the scanning rules do.</summary>
+    string RulesVersion { get; }
 }
 
 /// <summary>
@@ -94,7 +97,7 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
 
     private sealed record OpenerMod(string Loader, string Id, string Version, string Name);
 
-    private sealed record OpenerAnswer(bool Ok, string? Error, string? Kind, List<OpenerMod>? Mods, List<string>? Gives, List<string>? Needs, string? PackName, List<OpenerFinding>? Findings, string? Problem);
+    private sealed record OpenerAnswer(bool Ok, string? Error, string? Kind, List<OpenerMod>? Mods, List<string>? Gives, List<string>? Needs, string? PackName, List<OpenerFinding>? Findings, string? Problem, List<string>? Abilities, List<Library>? Libraries, List<string>? Hosts, byte[]? Shapes);
 
     private sealed record CheckerFinding(string Id, string Tier, string Name);
 
@@ -114,6 +117,21 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
         {
             log($"couldn't read {record.Name}: {problem}");
         }
+    }
+
+    /// <summary>The fingerprint of the files that have the rules in them.</summary>
+    public string RulesVersion => field ??= Version();
+
+    private string Version()
+    {
+        using var all = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        foreach (string file in new[] { files.Opener, Path.ChangeExtension(files.Opener, ".dll"), files.Host, files.Checker }.Concat(files.OpenerStart).Where(File.Exists))
+        {
+            using var read = File.OpenRead(file);
+            all.AppendData(System.Security.Cryptography.SHA256.HashData(read));
+        }
+
+        return Convert.ToHexStringLower(all.GetHashAndReset())[..32];
     }
 
     public bool IsMod(PrivateCopy copy, CancellationToken stop = default) =>
@@ -141,7 +159,12 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
         record.Gives = Ids(answer.Gives, 300);
         record.Needs = Ids(answer.Needs, 100);
         record.KnownMalware |= (answer.Findings ?? []).Any(f => f is { Rule: "known-malware", Weight: Weight.Serious });
-        flags.AddRange((answer.Findings ?? []).Select(f => new Flag(ScanMethod.TheseusScanner, f.Weight == Weight.Serious, f.Weight == Weight.Review, f.Topic, f.Text)));
+        flags.AddRange((answer.Findings ?? []).Select(f => new Flag(ScanMethod.TheseusScanner, f.Weight == Weight.Serious, f.Weight == Weight.Review, f.Topic, f.Text) { Rules = [f.Rule] }));
+        record.Version = answer.Mods is [var first, ..] && first.Version.Length <= 100 ? first.Version : "";
+        record.Abilities = Ids(answer.Abilities, 20);
+        record.Libraries = [.. (answer.Libraries ?? []).Take(200)];
+        record.Hosts = Ids(answer.Hosts, 50);
+        record.Shapes = answer.Shapes is { } shapes && shapes.Length % 8 == 0 ? shapes : [];
         foreach (var finding in answer.Findings ?? [])
         {
             log($"{record.Name}: {finding.Rule} in {finding.Where}");
@@ -182,7 +205,10 @@ public sealed class ModOpener(IBox box, OpenerFiles files, Action<string> log) :
 
         if (rating is Rating.Serious or Rating.NeedsReview or Rating.Weak)
         {
-            flags.Add(new Flag(ScanMethod.TheseusScanner, rating == Rating.Serious, rating == Rating.NeedsReview, "checker", record.CheckerFound.FirstOrDefault() ?? answer.Label));
+            flags.Add(new Flag(ScanMethod.TheseusScanner, rating == Rating.Serious, rating == Rating.NeedsReview, "checker", record.CheckerFound.FirstOrDefault() ?? answer.Label)
+            {
+                Rules = [.. (answer.Found ?? []).Where(f => f.Tier == "red").Select(f => f.Id).DefaultIfEmpty("checker")]
+            });
         }
 
         return rating == Rating.Unreadable ? "parts of it couldn't be read" : null;

@@ -5,6 +5,7 @@ using Theseus.Tests;
 //   With nothing, only the quick tests. --program is a built Theseus, so its opener and locked box are tested too.
 //   --fakes adds the fake bad mods, --mods compares a private folder of real mods with the tested version.
 //   --hold holds and releases copies of a private folder of real mods, and never prints their names.
+//   --updates downloads the most popular mods on Modrinth with their last versions, and measures the update check and Mod DNA.
 //   --live asks the real websites a few questions, without a key.
 if (args is ["--inside", var what, var where] && OperatingSystem.IsWindows())
 {
@@ -19,6 +20,19 @@ if (args is ["--closed-off", var how] && OperatingSystem.IsWindows())
 if (args is ["--fake-game", var game] && OperatingSystem.IsWindows())
 {
     return WindowsGameTests.BuildInto(game);
+}
+
+if (args is ["--portraits", .. var portrayed])
+{
+    // For comparing with the research scripts: one line of JSON for each mod.
+    foreach (string mod in portrayed)
+    {
+        using var open = File.OpenRead(mod);
+        var seen = Theseus.Opener.Look.At(open, "mod.jar").Portrait;
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { mod, own = seen.Own.Select(a => a.ToString()), libraries = seen.Libraries.Select(l => new { l.Name, can = l.Abilities.Select(a => a.ToString()) }), seen.Hosts, shapes = Convert.ToHexStringLower(seen.Shapes) }));
+    }
+
+    return 0;
 }
 
 if (args is ["--set", var records, .. var changes])
@@ -57,9 +71,16 @@ try
 
     Directory.Delete(online, true);
     ScannerTests.Rules();
+    if (args.Contains("--updates"))
+    {
+        await RealUpdates.Run(25, 9);
+    }
+
     string holding = Path.Combine(work, "holding");
     Directory.CreateDirectory(holding);
     HoldTests.Run(holding);
+    CodeShapeTests.Run();
+    LearningTests.Run(holding);
     CrashTests.Run(holding);
     GameTests.Run(holding);
     await RealTimeTests.Run(holding);

@@ -53,7 +53,7 @@ jobs:
       # The scanner runs here exactly as it does once installed: in the locked box, with Theseus's own Node.
       - name: Tests
         run: |
-          dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll --program artifacts/package/files --fakes artifacts/fakes --live
+          dotnet artifacts/bin/Theseus.Tests/release/Theseus.Tests.dll --program artifacts/package/files --fakes artifacts/fakes --live --updates
           if ($LASTEXITCODE) { exit 1 }
 
       - name: The mod checker's own tests

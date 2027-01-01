@@ -31,6 +31,9 @@ public sealed class KnownMod
     /// <summary>What a re-check still has to do. The earlier answers count until the new ones come.</summary>
     public bool ReadAgain { get; set; }
     public bool AskVirusTotalAgain { get; set; }
+
+    /// <summary>New scanning rules are being tried on it, before any new mod.</summary>
+    public bool OnTrial { get; set; }
     public bool AskModrinthAgain { get; set; }
 
     /// <summary>What the last notification about it said, so the same news never comes twice.</summary>
@@ -58,6 +61,12 @@ public sealed class Memory
     public bool FirstScanDone { get; set; }
 
     public List<Notice> Notices { get; set; } = [];
+
+    /// <summary>The scanning rules that the mods were last read with.</summary>
+    public string RulesVersion { get; set; } = "";
+
+    /// <summary>Rules that can only warn, with the mods that were fine before and that the user still has to decide about.</summary>
+    public Dictionary<string, List<string>> Trial { get; set; } = [];
 }
 
 public enum NoticeKind
@@ -97,7 +106,10 @@ public enum NoticeKind
     InternetCutOff,
 
     /// <summary>The settings were damaged, and so was their copy, so these are the defaults.</summary>
-    SettingsReset
+    SettingsReset,
+
+    /// <summary>An update can do something that the version before couldn't. It's kept out until the user chooses.</summary>
+    NewAbility
 }
 
 /// <summary>

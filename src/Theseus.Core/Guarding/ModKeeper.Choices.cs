@@ -46,6 +46,7 @@ public sealed partial class ModKeeper
     /// <summary>The answer to "Ask me first": lock it up now.</summary>
     public void QuarantineNow(string sha256) => Choose(sha256, (mod, settings) =>
     {
+        Decided(sha256);
         foreach (var place in Places(settings).Where(p => p.Mod == mod))
         {
             Secure(place, Decide(mod, settings));
@@ -184,6 +185,8 @@ public sealed partial class ModKeeper
 
     private void Trust(KnownMod mod, GuardSettings settings)
     {
+        Unlearn(mod.Record);
+        Decided(mod.Record.Sha256);
         mod.Record.Trusted = Judge.TrustNow(mod.Record, settings.Scan, Now);
         mod.Accepted = true;
         mod.IsMod = true;

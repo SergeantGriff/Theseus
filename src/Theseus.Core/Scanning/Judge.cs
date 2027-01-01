@@ -21,7 +21,7 @@ public enum Outcome
     Quarantine
 }
 
-public enum HoldReason { None, FakeSite, CannotRead, NeedsReview, TwoMethods }
+public enum HoldReason { None, FakeSite, CannotRead, NeedsReview, TwoMethods, NewAbility }
 
 /// <param name="Outcome">What happens to the mod.</param>
 /// <param name="Why">Why it's held, when it is.</param>
@@ -36,9 +36,10 @@ public sealed record Decision(Outcome Outcome, HoldReason Why, IReadOnlyList<Fla
 /// </summary>
 public static class Judge
 {
-    public static Decision Decide(ScanRecord record, ScanSettings settings)
+    /// <param name="onTrial">Rules that flagged a mod that was fine before. Until the user has looked at that, they can only warn.</param>
+    public static Decision Decide(ScanRecord record, ScanSettings settings, IReadOnlySet<string>? onTrial = null)
     {
-        var flags = Flags(record, settings);
+        var flags = Flags(record, settings, onTrial);
         int methods = flags.Select(f => f.Method).Distinct().Count();
         var waiting = WaitingFor(record, settings);
         Decision Is(Outcome outcome, HoldReason why = HoldReason.None) => new(outcome, why, flags, methods, waiting);
@@ -57,6 +58,11 @@ public static class Judge
         if (settings.UseTheseusScanner && record.Read == ReadState.CannotRead && !trusted)
         {
             return Is(Outcome.Hold, HoldReason.CannotRead);
+        }
+
+        if (settings.UseTheseusScanner && record.New is not null && !trusted)
+        {
+            return Is(Outcome.Hold, HoldReason.NewAbility); // the user decides, whatever the scans say
         }
 
         if (waiting.Count > 0)
@@ -103,7 +109,7 @@ public static class Judge
         return waiting;
     }
 
-    private static List<Flag> Flags(ScanRecord record, ScanSettings settings)
+    private static List<Flag> Flags(ScanRecord record, ScanSettings settings, IReadOnlySet<string>? onTrial)
     {
         var flags = AllFlags(record, settings);
         if (record.Trusted is { } trust)
@@ -112,6 +118,11 @@ public static class Judge
             flags.RemoveAll(f => f.Method == ScanMethod.VirusTotal
                 ? record.EnginesFlagged <= trust.EnginesFlagged
                 : trust.Accepted.TryGetValue(Key(f), out int then) && Heaviness(f) <= then);
+        }
+
+        if (onTrial is { Count: > 0 })
+        {
+            flags = [.. flags.Select(f => f is { Serious: true, Rules.Count: > 0 } && f.Rules.All(onTrial.Contains) ? f with { Serious = false, NeedsReview = true } : f)];
         }
 
         return [.. flags.GroupBy(f => (f.Method, f.Topic)).Select(g => g.OrderByDescending(Heaviness).First()).OrderByDescending(Heaviness).ThenBy(f => f.Method)];
@@ -127,6 +138,10 @@ public static class Judge
         if (settings.UseTheseusScanner)
         {
             flags.AddRange(record.OwnFlags);
+            if (record.LooksLike.Length > 0)
+            {
+                flags.Add(new Flag(ScanMethod.TheseusScanner, false, false, "dna", $"Its code looks like {record.LooksLike}, which was quarantined"));
+            }
         }
 
         if (settings.UseVirusTotal && record.EnginesFlagged > 0)

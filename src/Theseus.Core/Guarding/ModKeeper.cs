@@ -76,6 +76,16 @@ public sealed partial class ModKeeper : IDisposable
             }
         }
 
+        _dna = new SealedTable<DnaList>(Path.Combine(dataFolder, "dna.txt"), key.For("dna"));
+        _shapes = Path.Combine(dataFolder, "shapes");
+        _shapesKey = key.For("shapes");
+        Directory.CreateDirectory(_shapes);
+        foreach (string old in Directory.GetFiles(_shapes).Where(f => !_memory.Data.Mods.ContainsKey(Path.GetFileName(f))))
+        {
+            File.Delete(old);
+        }
+
+        _onTrial = [.. _memory.Data.Trial.Keys];
         _held = new HeldMods(held, log);
         _filesAtStart = EveryFile();
         _foldersAtStart = [.. _memory.Data.KnownFolders];
@@ -207,7 +217,7 @@ public sealed partial class ModKeeper : IDisposable
     {
         lock (_gate)
         {
-            return _memory.Repair() | _held.Repair() | _quarantine.Repair();
+            return _memory.Repair() | _held.Repair() | _quarantine.Repair() | _dna.Repair();
         }
     }
 
@@ -260,6 +270,7 @@ public sealed partial class ModKeeper : IDisposable
             }
 
             var settings = _settings();
+            StartTrial(settings);
             if ((_lookNow && (Now - _lastLook).Duration() >= ShortWait) || (Now - _lastLook).Duration() >= NextLook())
             {
                 Look(settings);
@@ -586,6 +597,7 @@ public sealed partial class ModKeeper : IDisposable
     private void Act(GuardSettings settings)
     {
         PickUpHeld();
+        EndTrials();
         foreach (var place in Places(settings))
         {
             if (MustWait(place.Path) || place.Mod.IsMod != true)
@@ -642,7 +654,7 @@ public sealed partial class ModKeeper : IDisposable
             record.ImitatedSite = imitated;
         }
 
-        return Judge.Decide(record, settings.Scan);
+        return Judge.Decide(record, settings.Scan, _onTrial);
     }
 
     private bool IsWaiting(KnownMod mod, GuardSettings settings) => Decide(mod, settings).Outcome == Outcome.Waiting;
@@ -789,6 +801,11 @@ public sealed partial class ModKeeper : IDisposable
             return false; // still in use
         }
 
+        if (taken is not null)
+        {
+            Learn(mod);
+        }
+
         // Gone, or not the file that was scanned any more. Then it's looked at again.
         if (place.Held is { } held)
         {
@@ -825,6 +842,7 @@ public sealed partial class ModKeeper : IDisposable
             Outcome.Quarantine when settings.WhenDangerous != WhenDangerous.Automatic => NoticeKind.DangerousFound,
             Outcome.Hold when decision.Why == HoldReason.FakeSite => NoticeKind.FakeSite,
             Outcome.Hold when decision.Why == HoldReason.CannotRead => NoticeKind.CannotScan,
+            Outcome.Hold when decision.Why == HoldReason.NewAbility => NoticeKind.NewAbility,
             Outcome.Hold when isHeld => NoticeKind.SuspiciousHeld,
             Outcome.Hold or Outcome.Suspicious => NoticeKind.Suspicious,
             Outcome.CleanButNew => NoticeKind.NewToVirusTotal,
@@ -841,7 +859,7 @@ public sealed partial class ModKeeper : IDisposable
         if (mod.Told != told)
         {
             mod.Told = told;
-            Raise(mod.Record.Sha256, news, [mod.Record.Sha256]);
+            Raise(mod.Record.Sha256, news, [mod.Record.Sha256], facts: news == NoticeKind.NewAbility ? Explain(mod.Record) : null);
         }
     }
 

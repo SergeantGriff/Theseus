@@ -15,6 +15,12 @@ internal sealed class PretendReader : IModReader
 {
     public int Reads;
 
+    public string RulesVersion { get; set; } = "1";
+
+    /// <summary>A word that the rules suddenly find serious.</summary>
+    public string NewRuleName { get; set; } = "new-rule";
+    public string NewRule { get; set; } = "\n";
+
     /// <summary>Stands still while it's reading until this is set.</summary>
     public ManualResetEventSlim Go { get; } = new(true);
 
@@ -38,6 +44,15 @@ internal sealed class PretendReader : IModReader
         record.OwnFlags = text.Contains("DANGEROUS") || text.Contains("KNOWN") ? [new Flag(ScanMethod.TheseusScanner, true, false, "test", "Steals saved passwords")]
             : text.Contains("REVIEW") ? [new Flag(ScanMethod.TheseusScanner, false, true, "test", "Names something thieves look for")]
             : text.Contains("WEAK") ? [new Flag(ScanMethod.TheseusScanner, false, false, "test", "Can download extra files")] : [];
+        if (text.Contains(NewRule))
+        {
+            record.OwnFlags.Add(new Flag(ScanMethod.TheseusScanner, true, false, "new", "Found by a new rule") { Rules = [NewRuleName] });
+        }
+
+        // "can=Internet", "lib=name/Ability", "v=2.0", and "code=a-b" for a mod made of the code of a and of b
+        (record.Abilities, record.Version, record.Hosts) = (Ids("can="), Ids("v=").FirstOrDefault() ?? "", Ids("host="));
+        record.Libraries = [.. Ids("lib=").Select(l => l.Split('/')).Select(l => new Library(l[0], l[0] + l[1], [l[1]]))];
+        record.Shapes = [.. Ids("code=").SelectMany(c => c.Split('-')).SelectMany(c => Enumerable.Range(0, 20).SelectMany(i => System.Security.Cryptography.MD5.HashData(Encoding.UTF8.GetBytes(c + i)).Take(8)))];
     }
 }
 

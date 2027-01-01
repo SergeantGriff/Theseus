@@ -13,6 +13,9 @@ internal sealed class ClassFile
     /// <summary>Everything it calls, written as owner.name, such as java/lang/Runtime.exec.</summary>
     public required IReadOnlyList<string> Calls { get; init; }
 
+    /// <summary>The same with what goes in and comes out, such as java/lang/Runtime.exec(Ljava/lang/String;)Ljava/lang/Process;</summary>
+    public required IReadOnlyList<string> Uses { get; init; }
+
     public static bool LooksLikeOne(ReadOnlySpan<byte> start) => start.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(start) == 0xCAFEBABE;
 
     /// <summary>Null when it isn't valid. Java refuses those too, so they can't run.</summary>
@@ -71,6 +74,7 @@ internal sealed class ClassFile
         var texts = new HashSet<string>();
         var classes = new HashSet<string>();
         var calls = new HashSet<string>();
+        var uses = new HashSet<string>();
         for (int i = 1; i < count; i++)
         {
             if (kind[i] == 8)
@@ -83,11 +87,13 @@ internal sealed class ClassFile
             }
             else if (kind[i] is 9 or 10 or 11 && b[i] < count && kind[b[i]] == 12)
             {
-                calls.Add(Class(a[i]) + "." + Text(a[b[i]]));
+                string call = Class(a[i]) + "." + Text(a[b[i]]);
+                calls.Add(call);
+                uses.Add(call + Text(b[b[i]]));
             }
         }
 
-        return new ClassFile { Name = Class(U2(data, at + 2)), Texts = [.. texts], UsedClasses = [.. classes], Calls = [.. calls] };
+        return new ClassFile { Name = Class(U2(data, at + 2)), Texts = [.. texts], UsedClasses = [.. classes], Calls = [.. calls], Uses = [.. uses] };
     }
 
     private static int U2(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16BigEndian(data[at..]);

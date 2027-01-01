@@ -98,7 +98,8 @@ public sealed partial class ModKeeper
         {
             foreach (var mod in Mods.Values)
             {
-                mod.ReadAgain = mod.AskVirusTotalAgain = mod.AskModrinthAgain = false;
+                mod.ReadAgain = mod.OnTrial; // that isn't part of it
+                mod.AskVirusTotalAgain = mod.AskModrinthAgain = false;
             }
 
             FullScanPaused = false;
@@ -136,7 +137,7 @@ public sealed partial class ModKeeper
     // Held mods go first, then other new ones, then re-checks.
     private IEnumerable<(KnownMod Mod, string? Path)> Queue(GuardSettings settings)
     {
-        var here = Places(settings).GroupBy(p => p.Mod).Select(g => (Mod: g.Key, Path: (string?)g.First().Path, Turn: g.Any(p => p.Held is not null) ? 0 : g.Key.Rechecking ? 3 : g.Any(p => p.InMods) ? 1 : 2));
+        var here = Places(settings).GroupBy(p => p.Mod).Select(g => (Mod: g.Key, Path: (string?)g.First().Path, Turn: g.Key.OnTrial ? -1 : g.Any(p => p.Held is not null) ? 0 : g.Key.Rechecking ? 3 : g.Any(p => p.InMods) ? 1 : 2));
         var lockedUp = _quarantine.All.Select(q => q.Sha256).Distinct().Where(s => Mods.ContainsKey(s)).Select(s => (Mod: Mods[s], Path: (string?)null, Turn: 4));
         return here.Concat(lockedUp).Where(x => !(FullScanPaused && x.Turn >= 3)).OrderBy(x => x.Turn).Select(x => (x.Mod, x.Path));
     }
@@ -301,7 +302,7 @@ public sealed partial class ModKeeper
             mod.IsMod ??= isMod;
             var to = mod.Record;
             (to.Sha512, to.CurseForgePrint, to.Size) = (record.Sha512, record.CurseForgePrint, record.Size);
-            mod.ReadAgain = false;
+            mod.ReadAgain = mod.OnTrial = false;
             Answered(mod);
             if (isMod != true)
             {
@@ -315,9 +316,27 @@ public sealed partial class ModKeeper
                     return Task.CompletedTask; // the earlier result still counts
                 }
 
+                if (record.Read == ReadState.Read)
+                {
+                    if (again)
+                    {
+                        Tried(mod, to.OwnFlags, record.OwnFlags);
+                    }
+
+                    SaveShapes(record);
+                    to.LooksLike = LooksLike(record);
+                    (to.Version, to.Abilities, to.Libraries, to.Hosts) = (record.Version, record.Abilities, record.Libraries, record.Hosts);
+                    to.New = again ? to.New : FindNew(mod, record);
+                }
+
                 (to.Read, to.ReadProblem, to.Kind, to.ModIds, to.Gives, to.Needs) = (record.Read, record.ReadProblem, record.Kind, record.ModIds, record.Gives, record.Needs);
                 (to.CheckerLevel, to.CheckerLabel, to.CheckerWhy, to.CheckerScore, to.CheckerFound) = (record.CheckerLevel, record.CheckerLabel, record.CheckerWhy, record.CheckerScore, record.CheckerFound);
                 (to.OwnFlags, to.KnownMalware) = (record.OwnFlags, record.KnownMalware);
+                if (!again && (mod.WasHereBefore || mod.Accepted))
+                {
+                    CompareUpdates(to);
+                }
+
                 _log($"the Theseus scanner {(to.Read == ReadState.Read ? "read" : "couldn't read")} {to.Name}: {(to.OwnFlags.Count == 0 ? "nothing found" : string.Join("; ", to.OwnFlags.Select(f => f.Text)))}");
             }
         }

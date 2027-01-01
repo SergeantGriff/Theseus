@@ -624,3 +624,11 @@ The builder adds small fixes to this table as they happen.
 | 4 | If the settings file is damaged, an older copy could protect less than the last settings. | Both copies are always the same. When both are damaged, Theseus goes back to the defaults, which protect, and says so. |
 | 4 | A program that keeps changing the same Theseus file would make them fight forever. | Theseus puts a file back 5 times at most until its next start. |
 | 4 | Without a VirusTotal key, new mods stay held, and there's no way to enter one before stage 7. | That's right for the finished program, because the installer asks for the key first. Until then the tests switch VirusTotal off. |
+| 5 | Which earlier version does an update get compared with? | With every version of it that the user had and that wasn't quarantined. So going back to an older version, or swapping by hand, never raises an ability that was already accepted. |
+| 5 | A library packed inside an update can bring a new ability, but the research counted libraries apart. | A library counts when none of the user's other mods has exactly the same one. Otherwise nothing is new. |
+| 5 | The research found two abilities it missed: giving operator rights, and changing a mod through Java's other way to open a .jar. | Both are in. |
+| 5 | Mojang's login servers never count, but code that names one could still go online elsewhere. | Only code that names nothing but Mojang's login servers is left out. |
+| 5 | The user can get an update before all its scans are done, and a new ability is known early. | It's held as soon as it's known, like a mod from a fake site. "Use it anyway" and "Keep it out" are the answers, called "Update anyway" and "Keep" in the drawing. |
+| 5 | Mod DNA was tested on a mod's own code. Malware can hide in a mod packed inside an empty one. | A mod with almost no code of its own is known by what's inside it. |
+| 5 | "Until it's been reviewed" didn't say how a rule trial ends. | The user decides about each mod that the rule flagged: use it anyway, or Quarantine. When none is left, or the next version of the rules is right again, the rule counts fully. |
+| 5 | The scanning rules come with a new version of Theseus, so the trial needs a start. | Theseus notices that its scanning files changed, and reads the user's mods with the new rules before any new mod. |

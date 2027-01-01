@@ -19,7 +19,7 @@ internal static class ScannerTests
         Weight? Marker(string text)
         {
             var findings = new Findings();
-            Markers.Check(new ClassFile { Name = "x/Y", Texts = [text], UsedClasses = [], Calls = [] }, "x", findings);
+            Markers.Check(new ClassFile { Name = "x/Y", Texts = [text], UsedClasses = [], Calls = [], Uses = [] }, "x", findings);
             return findings.All.Count == 0 ? null : findings.All[0].Weight;
         }
 
