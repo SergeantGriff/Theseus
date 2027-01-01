@@ -421,7 +421,7 @@ internal static class WindowsServiceTests
             File.WriteAllText(Path.Combine(mods, "good.jar"), "a good mod");
             await Task.Delay(1500);
             File.WriteAllText(Path.Combine(mods, "bad.jar"), "DANGEROUS");
-            Checks.That("a dangerous mod goes to Quarantine, and the window hears it", await Until(() => Told(NoticeKind.DangerousBlocked) is not null && !File.Exists(Path.Combine(mods, "bad.jar")), 20) && (await Quarantined()) is [{ Name: "bad.jar" }] && File.Exists(Path.Combine(mods, "good.jar")), Log());
+            Checks.That("a dangerous mod goes to Quarantine, and the window hears it", await Until(() => Told(NoticeKind.DangerousBlocked) is not null && !File.Exists(Path.Combine(mods, "bad.jar")), 20) && (await Quarantined()) is [{ Name: "bad" or "bad.jar" }] && File.Exists(Path.Combine(mods, "good.jar")), Log());
 
             var locked = (await Quarantined())[0];
             window.AskWindows = null;

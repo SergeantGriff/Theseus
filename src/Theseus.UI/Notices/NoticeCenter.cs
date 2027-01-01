@@ -241,16 +241,32 @@ internal sealed class NoticeCenter : IDisposable
         }
     }
 
-    // The newest is at the bottom, close to the clock.
+    // The newest is at the bottom, close to the clock. On a small screen, the less serious ones wait until there's room.
     private void Stack()
     {
         var room = SystemParameters.WorkArea;
+        double left = room.Height;
+        var fits = new HashSet<Shown>();
+        foreach (var shown in _shown.Values.OrderByDescending(s => Weight(s.News.Notice.Kind)))
+        {
+            double needs = shown.Window.ActualHeight - (Edge * 2) + Gap;
+            if (fits.Count == 0 || needs <= left - Edge)
+            {
+                fits.Add(shown);
+                left -= needs;
+            }
+        }
+
         double bottom = room.Bottom;
         foreach (var shown in _shown.Values.Reverse())
         {
-            shown.Window.Left = room.Right - shown.Window.ActualWidth;
-            shown.Window.Top = Math.Max(room.Top, bottom - shown.Window.ActualHeight);
-            bottom -= shown.Window.ActualHeight - (Edge * 2) + Gap;
+            shown.Window.Visibility = fits.Contains(shown) ? Visibility.Visible : Visibility.Hidden;
+            if (fits.Contains(shown))
+            {
+                shown.Window.Left = room.Right - shown.Window.ActualWidth;
+                shown.Window.Top = Math.Max(room.Top, bottom - shown.Window.ActualHeight);
+                bottom -= shown.Window.ActualHeight - (Edge * 2) + Gap;
+            }
         }
     }
 
@@ -259,7 +275,7 @@ internal sealed class NoticeCenter : IDisposable
         // While the mouse is on one of them, its time stands still and nothing on it changes.
         foreach (var (key, shown) in _shown.ToList())
         {
-            if (shown.Window.IsMouseOver || shown.Window.IsKeyboardFocusWithin)
+            if (shown.Window.IsMouseOver || shown.Window.IsKeyboardFocusWithin || !shown.Window.IsVisible)
             {
                 continue;
             }

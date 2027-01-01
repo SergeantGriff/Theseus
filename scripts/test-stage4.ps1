@@ -344,6 +344,7 @@ if ($card) {
     $window = Wait-For 20 { Find-Window '^Theseus$' }
     Check 'both mods are on it' ($window -and (Wait-For 15 { Find-Named $window '^Mods in Quarantine are secured' }) -and (Wait-For 10 { Find-Named $window '^Mods, 2 in Quarantine$' })) (Show-Names $window)
     Save-Screen 'quarantine'
+    $null = Press $window '^Installed, '
     $wrong = foreach ($page in @('Dashboard', "You're|ran$"), @('Scan', '^Full scan$'), @('Protection', '^Strictness$'), @('Mods', '^Auto update$'), @('Backups', '^Saved copies$'), @('History', '^Scans and actions'), @('Performance', '^Usage history$'), @('Settings', '^Appearance$')) {
         if (-not ((Press $window "^$($page[0])(,|$)") -and (Wait-For 15 { Find-Named $window $page[1] }))) { "$($page[0]): $(Show-Names $window)" }
     }
