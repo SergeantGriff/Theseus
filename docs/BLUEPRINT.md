@@ -656,3 +656,10 @@ The builder adds small fixes to this table as they happen.
 | 7 | The drawn tray icon for "needs attention" comes from an older shield. | It's today's shield in red. |
 | 7 | A light theme isn't drawn. | It has the same layout with light colors. It counts as done when the owner has seen it. |
 | 7 | The drawings space the letters a little wider. | Left out. Windows can't do that by itself, and the difference is 1 or 2 points on a line. |
+| 8 | The installer's pages are only drawn for a first install. | With Theseus already installed, they're Welcome, Install and Finish, and offer to update or repair it. Everything the user chose stays. An older version is refused. |
+| 8 | The Antivirus page is only drawn for Windows' own antivirus. | With another antivirus it names it, copies the folder's name, and has "I added it". |
+| 8 | The blueprint says that a failed install is undone, but not what the user sees. | "That didn't work", with the file that says why. After Cancel it's "Nothing was installed". |
+| 8 | The steps to a key aren't drawn. | "Get a free key" shows them in a small window, with a button for the page. |
+| 8 | What's kept after uninstalling has no place in the blueprint. | It stays in Theseus's data folder, as locked as before, with the key that opens it. Theseus finds it there when it's installed again. The last screen says so. |
+| 8 | Updating Theseus itself has no button in the drawings. | "Update Theseus" is on the Built from page, next to the line about the new version. Nothing installs by itself. |
+| 8 | The fingerprint for an update has to come from somewhere. | It's the one that GitHub works out for each file. That catches a damaged or swapped download, but not someone who takes over the GitHub account. Only code signing does, which comes with the first public download. |

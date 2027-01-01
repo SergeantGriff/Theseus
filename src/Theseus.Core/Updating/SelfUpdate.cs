@@ -121,7 +121,7 @@ public sealed class SelfUpdate(Web web, string folder, byte[] key, Action<string
         }
 
         var note = Note.Data;
-        if (note.To.Length == 0 || note.To == _now)
+        if (note.To.Length == 0 || (Version.TryParse(note.To, out var to) && Version.TryParse(_now, out var now) && to == now))
         {
             log($"updated from {note.From} to {_now}");
             return "";

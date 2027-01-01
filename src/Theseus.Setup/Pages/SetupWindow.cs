@@ -74,6 +74,8 @@ internal sealed class SetupWindow : Window, IResult
         _typing.Tick += (_, _) => CheckKeys();
         Closing += (_, e) =>
         {
+            _typing.Stop();
+            _question++; // an answer about a key comes too late now
             if (_working)
             {
                 e.Cancel = true; // the same as Cancel: first the PC goes back to the way it was
@@ -362,11 +364,28 @@ internal sealed class SetupWindow : Window, IResult
             }))
         };
         Go(Step.Install);
-        bool worked = await Task.Run(() => _engine.Install(_payload, _version, _options));
+        bool worked;
+        try
+        {
+            worked = await Task.Run(() => _engine.Install(_payload, _version, _options));
+        }
+        catch (Exception ex)
+        {
+            _log.Error("The install stopped", ex);
+            worked = false;
+        }
+
         _working = false;
         if (worked)
         {
+            // Cancel can come too late. Then Theseus is installed, and that's what the page says.
             Result = Program.Ok;
+            if (_closing)
+            {
+                Close();
+                return;
+            }
+
             _noException = _options.AntivirusException && !Antivirus.AddedByTheseus && !Antivirus.Has(WindowsIntegration.InstallDir);
             Go(Step.Finish);
             return;
@@ -396,6 +415,11 @@ internal sealed class SetupWindow : Window, IResult
         if (_scan)
         {
             await Task.Run(() => ServiceOps.Ask(WindowsIntegration.InstallDir, Questions.FullScan, null, _log, 10));
+        }
+
+        if (!IsLoaded)
+        {
+            return; // the user closed it meanwhile
         }
 
         if (_open)
