@@ -37,5 +37,25 @@ namespace Theseus.UI.Kit
 
             public static int Clamp(int value, int least, int most) => Math.Max(least, Math.Min(most, value));
         }
+
+#if NETFRAMEWORK
+        public static TValue? GetValueOrDefault<TKey, TValue>(this Dictionary<TKey, TValue> from, TKey key) => from.TryGetValue(key, out var value) ? value : default;
+
+        // Headings for screen readers came after .NET Framework 4.8. Here they're read as text.
+        extension(System.Windows.Automation.AutomationProperties)
+        {
+            public static void SetHeadingLevel(System.Windows.DependencyObject what, AutomationHeadingLevel level)
+            {
+            }
+        }
+#endif
     }
+
+#if NETFRAMEWORK
+    internal enum AutomationHeadingLevel
+    {
+        Level1,
+        Level2
+    }
+#endif
 }
