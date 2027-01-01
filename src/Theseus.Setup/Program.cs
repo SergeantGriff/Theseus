@@ -43,7 +43,7 @@ internal static class Program
         if (!IsAdministrator())
         {
             // The uninstall question comes first, and Windows asks when it's answered.
-            return uninstall && !quiet ? Show(new UninstallWindow()) : RunAsAdministrator(args);
+            return uninstall && !quiet ? Show(() => new UninstallWindow()) : RunAsAdministrator(args);
         }
 
         if (Has(args, "/ask"))
@@ -98,7 +98,7 @@ internal static class Program
 
         if (!quiet)
         {
-            int code = Show(uninstall ? new UninstallWindow() : new SetupWindow(payload!, Version));
+            int code = Show(() => uninstall ? new UninstallWindow() : new SetupWindow(payload!, Version));
             if (RemoveFolder)
             {
                 WindowsIntegration.RemoveOwnFolderAfterExit();
@@ -129,9 +129,11 @@ internal static class Program
 
     public static string Version => Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-    private static int Show(Window window)
+    // The application has to be there before the window: the fonts and pictures inside this program can't be found without it.
+    private static int Show(Func<Window> make)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+        var window = make();
         app.Run(window);
         return window is IResult { Result: var code } ? code : Cancelled;
     }
