@@ -161,6 +161,10 @@ internal sealed class SetupEngine
         {
             Attempt("the new services", () => ServiceOps.Stop(WindowsIntegration.InstallDir, _log));
             Attempt("the new version's programs", () => WindowsIntegration.CloseProgramsUnder(WindowsIntegration.InstallDir, _log));
+            if (!hadServices)
+            {
+                Attempt("the services", () => ServiceOps.Remove(_log)); // before its files, or Windows still tries to start it
+            }
         }
 
         if (copying)
@@ -193,7 +197,6 @@ internal sealed class SetupEngine
         }
         else if (!hadServices && integrating)
         {
-            Attempt("the services", () => ServiceOps.Remove(_log));
             Attempt("what Theseus adds to Windows", WindowsIntegration.RemoveTraces);
             Attempt("the records", () => WindowsIntegration.DeleteData(_log));
         }
