@@ -34,6 +34,7 @@ internal sealed class SettingsPage(Shell shell) : Page(shell)
             Toggle("Theseus updates", now.TellTheseusUpdates ? "Tells you when parts are out of date" : "You won't hear when Theseus has an update.", now.TellTheseusUpdates, (x, on) => x with { TellTheseusUpdates = on }));
         var general = Part("General",
             Toggle("Start with Windows", "If off, new mods aren't scanned until started", now.StartWithWindows, (x, on) => x with { StartWithWindows = on }),
+            Row("Update Theseus", now.UpdatesItself ? "Installs it while Minecraft is closed" : "You choose when to install it", Ui.Choice("Update Theseus", ["Ask me first", "Automatic"], now.UpdatesItself ? 1 : 0, i => Shell.Set(x => x with { UpdatesItself = i == 1 }))),
             Toggle("Ask before lowering protection", now.AskBeforeLowering ? "Windows asks you to approve it" : "Any program could lower your protection without you seeing it.", now.AskBeforeLowering, (x, on) => x with { AskBeforeLowering = on }),
             Row("VirusTotal key", s.HasVirusTotalKey ? s.VirusTotalKeyWorks ? "Working" : "VirusTotal didn't accept it" : "Not added", Ui.Button(s.HasVirusTotalKey ? "Change" : "Add", () => Shell.Show(new KeyWindow(Shell, "VirusTotal", s.HasVirusTotalKey)), x: 14)),
             Row("CurseForge key", s.HasCurseForgeKey ? "Added" : "Not added", Ui.Button(s.HasCurseForgeKey ? "Change" : "Add", () => Shell.Show(new KeyWindow(Shell, "CurseForge", s.HasCurseForgeKey)), x: 14)));

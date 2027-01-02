@@ -395,6 +395,7 @@ These aren’t drawn separately. They reuse the design above with this wording.
 | Internet cut off | “Something is blocking Theseus from the internet, so it can’t finish its scans.” Names the program when Windows can say. |
 | No longer flagged | “The programs that flagged Example Mod no longer do. It’s still in Quarantine. You can restore it if you trust it.” |
 | Theseus updates | “2 parts of Theseus have updates.” With “Later” for 1, 3 or 7 days. |
+| Theseus is updated | “Theseus installed version 1.2.0 by itself. Your settings, Quarantine and backups are still there.” Only when “Update Theseus” is Automatic. |
 
 ### Small windows
 
@@ -443,6 +444,7 @@ The defaults protect the user without any setup. “Yes” in the last column me
 | Settings | Mod updates notification | On, Off | On | No |
 | Settings | Theseus updates notification | On, Off | On | No |
 | Settings | Start with Windows | On, Off | On | Yes |
+| Settings | Update Theseus | Ask me first, Automatic | Ask me first | No |
 | Settings | Ask before lowering protection | On, Off | On | Yes |
 | Settings | VirusTotal key | Change | Set in the installer | No |
 | Settings | CurseForge key | Add, Change, Remove | Not added | No |
@@ -469,6 +471,7 @@ If anything fails, the installer puts the PC back the way it was. It also refuse
 ### Updating
 
 - **Theseus itself:** once a day it asks GitHub whether there’s a newer version. It verifies the download’s fingerprint before installing and keeps every setting, backup and quarantined mod. If the new version won’t start, the old one comes back.
+- **Who starts it:** “Update Theseus” in Settings. With “Ask me first”, the user presses the button on the Built from page. With “Automatic”, Theseus does it while Minecraft is closed and no scan is running, and says so afterwards. A version that didn’t start on this PC is only tried again when the user asks.
 - **Borrowed code:** the same daily look checks every project Theseus is built from. Those updates never install by themselves. “Save update details” makes a file the owner can bring to Claude, and the changes get reviewed, tested and added to the next version.
 - **A new Node.js** also waits for approval.
 
@@ -661,5 +664,6 @@ The builder adds small fixes to this table as they happen.
 | 8 | The blueprint says that a failed install is undone, but not what the user sees. | "That didn't work", with the file that says why. After Cancel it's "Nothing was installed". |
 | 8 | The steps to a key aren't drawn. | "Get a free key" shows them in a small window, with a button for the page. |
 | 8 | What's kept after uninstalling has no place in the blueprint. | It stays in Theseus's data folder, as locked as before, with the key that opens it. Theseus finds it there when it's installed again. The last screen says so. |
-| 8 | Updating Theseus itself has no button in the drawings. | "Update Theseus" is on the Built from page, next to the line about the new version. Nothing installs by itself. |
+| 8 | Updating Theseus itself has no button in the drawings. | "Update Theseus" is on the Built from page, next to the line about the new version. |
+| 8 | The blueprint didn't say who starts an update of Theseus. | The owner chose a setting for it on January 1, 2027: "Ask me first" or "Automatic". |
 | 8 | The fingerprint for an update has to come from somewhere. | It's the one that GitHub works out for each file. That catches a damaged or swapped download, but not someone who takes over the GitHub account. Only code signing does, which comes with the first public download. |

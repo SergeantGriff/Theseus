@@ -127,7 +127,10 @@ public enum NoticeKind
     SettingsChanged,
 
     /// <summary>Theseus, or a project it's built from, has a newer version.</summary>
-    TheseusUpdates
+    TheseusUpdates,
+
+    /// <summary>Theseus installed its own new version by itself.</summary>
+    TheseusUpdated
 }
 
 /// <summary>

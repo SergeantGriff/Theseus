@@ -134,7 +134,7 @@ internal sealed class NoticeCenter : IDisposable
         Stack();
     }
 
-    private bool Wanted(Notice n) => n.Kind switch { NoticeKind.ModUpdates => _shell.Settings.TellModUpdates, NoticeKind.TheseusUpdates => _shell.Settings.TellTheseusUpdates, _ => true };
+    private bool Wanted(Notice n) => n.Kind switch { NoticeKind.ModUpdates => _shell.Settings.TellModUpdates, NoticeKind.TheseusUpdates or NoticeKind.TheseusUpdated => _shell.Settings.TellTheseusUpdates, _ => true };
 
     private static int Weight(NoticeKind kind) => kind switch { NoticeKind.DangerousRan => 6, NoticeKind.DangerousBlocked or NoticeKind.DangerousFound => 5, NoticeKind.MinecraftStopped => 4, NoticeKind.FakeSite or NoticeKind.TurnedOff or NoticeKind.Changed => 3, NoticeKind.SuspiciousHeld or NoticeKind.CannotScan or NoticeKind.NewAbility => 2, _ => 1 };
 

@@ -11,7 +11,7 @@ Theseus is built in nine stages. Each one has to pass its tests before the next 
 | 5. New abilities | Update check, Mod DNA, rule trial | **Passed**, January 1, 2027 (UTC), with one number higher than planned |
 | 6. Updates and backups | Mod updates, old versions, game settings, crash pack | **Passed**, January 1, 2027 (UTC) |
 | 7. Pages and notifications | Every page, notification, small window and the tray | **Passed**, January 1, 2027 (UTC), except that the owner still has to see the light theme |
-| 8. Installer | Install, update, repair, uninstall | Not started |
+| 8. Installer | Install, update, repair, uninstall | **Passed**, January 1, 2027 (UTC), except a first install with a real key |
 | 9. Full test | Everything together | Not started |
 
 ## Stage 1: what was proved
@@ -210,6 +210,36 @@ Tested on both Windows computers, with the same results on both: 712 of 712 chec
 - `src/Theseus.Pictures` draws and clicks everything. `scripts/test-window.ps1 -Print` also puts the pictures in the log.
 - The window is made in code, without XAML. `Kit/` has the parts, `Pages/` and `Windows/` what's made from them.
 - `PartsAnswer.NewTheseus` is ready for updating Theseus itself in stage 8.
+
+## Stage 8: what was proved
+
+Tested on both Windows computers, with the same results on both: 737 of 737 checks, 4,159 of 4,159 in the window, 366 of 366 in the installer's pages, 32 of 32 when installing and removing, 77 of 77 with the installed Theseus, and 34 of 34 when updating and uninstalling. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53215612964)
+
+- **Installing:** every copied file is read back and compared, and Theseus has to catch its own harmless fake mod before the install counts as done. Windows' own antivirus gets an exception for Theseus's folder only when it's asked for, and loses it again when Theseus is uninstalled.
+- **Updating:** it works while Theseus runs, and Quarantine, backups and settings stay. An older version is refused. When the new version can't start, the old one comes back whole and runs. An update that's cut off halfway is repaired by running the installer again.
+- **Theseus updating itself**, with a pretend GitHub: a changed, unfinished, too big or older download is refused, and so is one from another address.
+- **Uninstalling:** with everything deleted, nothing stays behind. Quarantine and backups can be kept, as locked as before, and Theseus finds them when it's installed again.
+- **Every page was compared with its drawing, side by side**, and the window was used for real: an update, a made-up key that VirusTotal refused, and an uninstall.
+
+**What failed on the way:** the installer asked for the self-test under a wrong name, and the uninstall window crashed when it opened. Both are fixed. The other failures came from the tests themselves.
+
+**Also fixed from stage 7:** two quick changes in Settings could undo each other, the results of a finished scan could disappear, and a file that couldn't be saved or a PC without a browser could crash the window.
+
+**Not tested:**
+
+- A first install in the window from start to finish. It needs a real VirusTotal key, so the test stops at the Keys page. Everything after that page was tested without the window.
+- Windows' approval window, which the test computers don't show.
+- A real update from GitHub. There's no released version yet.
+- Another antivirus than Windows' own.
+- Normal Windows 10 or 11, and a restart. Those are for stage 9.
+
+**Who did what:** Claude wrote everything in this stage. Grok 4.7 looked for bugs in the installer's window and reported four, and Qwen4 reviewed the self-update and found one. All were small, and Claude fixed them. Two earlier, bigger review jobs ran out of time, so Claude reviewed stage 7 itself.
+
+**For the next stage:**
+
+- `scripts/test-stage8.ps1` builds its own newer and broken versions of the installer.
+- `src/Theseus.SetupPictures` draws the installer's pages.
+- A release needs a file called `Theseus-Setup-VERSION.exe` and a tag like `v1.0.0`, or Theseus won't find its update.
 
 ## For whoever continues
 

@@ -105,6 +105,11 @@ internal static class SelfUpdateTests
         var after = new SelfUpdate(none, folder, key, log.Add, "1.2.0");
         Checks.That("when the new one runs, there's nothing to say, and nothing stays behind", after.HowItWent() == "" && after.CleanUp() && !Directory.Exists(folder) && after.HowItWent() == "");
 
+        using var auto = new Web(new PretendGitHub());
+        await new SelfUpdate(auto, folder, key, log.Add, "1.1.0").Get(_ => "1.2.0", default, byItself: true);
+        var itself = new SelfUpdate(auto, folder, key, log.Add, "1.2.0");
+        Checks.That("it remembers that nobody asked for the update, so the user can be told", itself.HowItWent() == "" && itself.Ended is { ByItself: true, To: "1.2.0" } && itself.CleanUp());
+
         Checks.Section("What the installer passes on");
         Checks.That("it asks with the names that Theseus knows", (Questions.Stop, Questions.Setup, Questions.SelfTest, Questions.FullScan, Questions.Status, Questions.DeleteHeld)
             == (Theseus.Core.Talk.Commands.Stop, Theseus.Core.Talk.Commands.Setup, Theseus.Core.Talk.Commands.SelfTest, Theseus.Core.Talk.Commands.FullScan, Theseus.Core.Talk.Commands.Status, Theseus.Core.Talk.Commands.DeleteHeld));

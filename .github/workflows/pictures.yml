@@ -24,4 +24,4 @@ jobs:
           scripts/build.ps1
           python scripts/build_fakes.py artifacts/fakes
       - name: Draw
-        run: scripts/test-stage8.ps1
+        run: scripts/test-window.ps1 -Print

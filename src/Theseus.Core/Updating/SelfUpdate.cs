@@ -10,6 +10,9 @@ public sealed class UpdateNote
 {
     public string From { get; set; } = "";
     public string To { get; set; } = "";
+
+    /// <summary>Nobody asked for it, so the user hears about it afterwards.</summary>
+    public bool ByItself { get; set; }
 }
 
 /// <summary>
@@ -24,6 +27,9 @@ public sealed class SelfUpdate(Web web, string folder, byte[] key, Action<string
 
     private SealedTable<UpdateNote> Note => new(Path.Combine(folder, "note.txt"), key);
 
+    /// <summary>The update that ended with this start, once <see cref="HowItWent"/> looked. Null when there wasn't one.</summary>
+    public UpdateNote? Ended { get; private set; }
+
     public string Installer => Path.Combine(folder, "Theseus-Setup.exe");
 
     public string Log => Path.Combine(folder, "setup.log");
@@ -33,7 +39,7 @@ public sealed class SelfUpdate(Web web, string folder, byte[] key, Action<string
 
     /// <summary>Downloads and checks the newest installer. Returns its version, or throws with what to tell the user.</summary>
     /// <param name="versionOf">The version that's written in a program file.</param>
-    public async Task<string> Get(Func<string, string> versionOf, CancellationToken stop)
+    public async Task<string> Get(Func<string, string> versionOf, CancellationToken stop, bool byItself = false)
     {
         var page = await web.Ask(new Uri($"https://api.github.com/repos/{Parts.Own}/releases/latest"), stop: stop).ConfigureAwait(false);
         if (page.Code != 200)
@@ -78,7 +84,7 @@ public sealed class SelfUpdate(Web web, string folder, byte[] key, Action<string
             File.Delete(half);
         }
 
-        Note.Change(new UpdateNote { From = _now, To = next });
+        Note.Change(new UpdateNote { From = _now, To = next, ByItself = byItself });
         return next;
     }
 
@@ -121,6 +127,7 @@ public sealed class SelfUpdate(Web web, string folder, byte[] key, Action<string
         }
 
         var note = Note.Data;
+        Ended = note.To.Length > 0 ? note : null;
         if (note.To.Length == 0 || (Version.TryParse(note.To, out var to) && Version.TryParse(_now, out var now) && to == now))
         {
             log($"updated from {note.From} to {_now}");

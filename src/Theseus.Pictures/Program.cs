@@ -218,7 +218,7 @@ internal static class Program
             ("extra-DangerousFound", Examples.Notice(NoticeKind.DangerousFound, bad), [bad with { Held = true }]), ("extra-NewToVirusTotal", Examples.Notice(NoticeKind.NewToVirusTotal, weak), [weak]), ("extra-KeyStopped", Examples.Notice(NoticeKind.KeyStopped), []),
             ("extra-ReadyToPlay", Examples.Notice(NoticeKind.ReadyToPlay), []), ("extra-NoLongerFlagged", Examples.Notice(NoticeKind.NoLongerFlagged, bad), [bad]), ("extra-Restarted", Examples.Notice(NoticeKind.Restarted, null, ("Mods", "no changes")), []),
             ("extra-Changed", Examples.Notice(NoticeKind.Changed, null, ("What", "Start with Windows"), ("By", "example.exe")), []), ("extra-InternetCutOff", Examples.Notice(NoticeKind.InternetCutOff, null, ("By", "example.exe")), []),
-            ("extra-SettingsReset", Examples.Notice(NoticeKind.SettingsReset), []), ("extra-TheseusUpdates", Examples.Notice(NoticeKind.TheseusUpdates, null, ("Count", "2"), ("Names", "Rempart, Node.js")), [])
+            ("extra-SettingsReset", Examples.Notice(NoticeKind.SettingsReset), []), ("extra-TheseusUpdates", Examples.Notice(NoticeKind.TheseusUpdates, null, ("Count", "2"), ("Names", "Rempart, Node.js")), []), ("extra-TheseusUpdated", Examples.Notice(NoticeKind.TheseusUpdated, null, ("Version", "1.2.0")), [])
         ];
         foreach (var (name, notice, mods) in all)
         {
