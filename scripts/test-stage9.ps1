@@ -92,22 +92,23 @@ $null = [Hold]::CloseHandle($handle)
 if (Test-Path $data) { [IO.Directory]::Delete($data) }
 
 # ---- 2. A program that answers in Theseus's place
-$fake = Start-ThreadJob {
-    $got = 0
-    while ($true) {
-        $p = [IO.Pipes.NamedPipeServerStream]::new('Theseus.Control.v1', 'InOut', 1)
-        $p.WaitForConnection()
-        try {
-            $b = [byte[]]::new(4096); $n = $p.Read($b, 0, 4096); $got += $n
-            if ($n -gt 0) { $a = [Text.Encoding]::UTF8.GetBytes('{"t":"res","id":1,"ok":true,"data":{"worked":true}}'); $p.Write([BitConverter]::GetBytes($a.Length), 0, 4); $p.Write($a, 0, $a.Length); $p.Flush(); Write-Output "heard $n" }
-        } catch { } finally { $p.Dispose() }
-    }
+Set-Content "$work\impostor.ps1" @'
+while ($true) {
+    $p = [IO.Pipes.NamedPipeServerStream]::new('Theseus.Control.v1', 'InOut', 1)
+    $p.WaitForConnection()
+    try {
+        $b = [byte[]]::new(4096); $n = $p.Read($b, 0, 4096)
+        if ($n -gt 0) { Add-Content "$PSScriptRoot\heard.txt" "heard $n"; $a = [Text.Encoding]::UTF8.GetBytes('{"t":"res","id":1,"ok":true,"data":{"worked":true}}'); $p.Write([BitConverter]::GetBytes($a.Length), 0, 4); $p.Write($a, 0, $a.Length); $p.Flush() }
+    } catch { } finally { $p.Dispose() }
 }
-Start-Sleep -Seconds 2
+'@
+Remove-Item "$work\heard.txt" -ErrorAction SilentlyContinue
+$fake = Start-Process (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-File', "`"$work\impostor.ps1`"" -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 3
 $code = Invoke-Quiet $setup "/quiet /log `"$work\impostor.log`"" 400
-$heard = @(Receive-Job $fake)
-Check 'a program that passes for Theseus hears nothing from the installer, and the install does not count' ($code -eq 1603 -and $heard.Count -eq 0 -and (Test-Gone)) "code $code, $($heard -join ', ') $(Read-Log 'impostor')"
-Stop-Job $fake; Remove-Job $fake -Force
+$heard = @(Get-Content "$work\heard.txt" -ErrorAction SilentlyContinue)
+Check 'a program that passes for Theseus hears nothing from the installer, and the install does not count' (-not $fake.HasExited -and $code -eq 1603 -and $heard.Count -eq 0 -and (Test-Gone)) "code $code, $($heard -join ', ') $(Read-Log 'impostor')"
+Stop-Process -Id $fake.Id -Force
 if (Test-Path $data) { Write-Host "NOTE  left: $(@(Get-ChildItem $data -Name -ErrorAction SilentlyContinue) -join ', ')" }
 Check 'and the PC is the way it was' (-not (Test-Path $data))
 
