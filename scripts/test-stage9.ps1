@@ -162,15 +162,16 @@ Check 'nobody else can use the names that they talk with, not even an administra
 foreach ($way in 'mutex', 'event') {
     $tray = Get-Tray
     $null = Stop-Hard $tray.ProcessId
-    if ($way -eq 'mutex') { $own = [Threading.Mutex]::new($true, 'Local\Theseus.Window') }
-    else { $own = [Threading.EventWaitHandle]::new($false, 'AutoReset', 'Local\Theseus.Show'); $nobody = [Security.AccessControl.EventWaitHandleSecurity]::new(); $nobody.SetAccessRuleProtection($true, $false); [Threading.ThreadingAclExtensions]::SetAccessControl($own, $nobody) }
+    $null = Wait-For 5 { -not (Get-Process -Id $tray.ProcessId -ErrorAction SilentlyContinue) }
+    $mine = $false
+    if ($way -eq 'mutex') { $own = [Threading.Mutex]::new($true, 'Local\Theseus.Window', [ref]$mine) }
+    else { $own = [Threading.EventWaitHandle]::new($false, 'AutoReset', 'Local\Theseus.Show', [ref]$mine); $nobody = [Security.AccessControl.EventWaitHandleSecurity]::new(); $nobody.SetAccessRuleProtection($true, $false); [Threading.ThreadingAclExtensions]::SetAccessControl($own, $nobody) }
     $new = Wait-For 60 { $t = Get-Tray; if ($t -and $t.ProcessId -ne $tray.ProcessId) { $t } }
     Start-Sleep -Seconds 8
-    Check "the shield comes back when another program took its $way, and stays" ($new -and (Get-Process -Id $new.ProcessId -ErrorAction SilentlyContinue)) "$(@(Get-CimInstance Win32_Process -Filter "Name='Theseus.exe'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }) -join '; ')"
+    Check "the shield comes back when another program took its $way, and stays" ($mine -and $new -and (Get-Process -Id $new.ProcessId -ErrorAction SilentlyContinue)) "$(@(Get-CimInstance Win32_Process -Filter "Name='Theseus.exe'" | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }) -join '; ')"
     Start-Process "$installDir\Theseus.exe"
     Check 'and the window still opens' (Wait-For 30 { Find-Window '^Theseus$' }) "$(@($desktop.FindAll('Children', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join '|')"
     Get-Process Theseus -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $new.ProcessId } | ForEach-Object { $null = Stop-Hard $_.Id }
-    if ($way -eq 'mutex') { $own.ReleaseMutex() }
     $own.Dispose()
 }
 
