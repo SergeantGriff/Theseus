@@ -42,6 +42,7 @@ internal static class WindowsServiceTests
 
         await CutOff();
         await Together(folder);
+        await Itself(folder);
     }
 
     /// <summary>What a second copy of the tests does: it closes itself off and waits.</summary>
@@ -502,6 +503,102 @@ internal static class WindowsServiceTests
 
             Checks.That("when something stopped it, the user hears when, how long, by whom, and which mods changed", news is not null && news.Facts["By"] == "evil.exe" && news.Facts["StartedBy"] == "cmd.exe" && news.Facts["Mods"] == "good.jar" && int.Parse(news.Facts["Off"]) is >= 6 and < 60 && news.Facts.ContainsKey("At"),
                 (news is null ? "nothing" : string.Join(", ", news.Facts)) + " " + Log());
+        }
+    }
+
+    // A GitHub with a new version of Theseus. Its "installer" is a program of Windows, because its version is real and higher.
+    private sealed class NewVersion(byte[] file, string version) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var address = request.RequestUri!;
+            if (address.Host == "api.github.com" && address.AbsolutePath.Contains(Theseus.Core.Updating.Parts.Own, StringComparison.Ordinal))
+            {
+                string print = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file));
+                return Task.FromResult(new HttpResponseMessage { Content = new StringContent($"{{\"tag_name\":\"v{version}\",\"draft\":false,\"prerelease\":false,\"assets\":[{{\"name\":\"Theseus-Setup-{version}.exe\",\"size\":{file.Length},\"digest\":\"sha256:{print}\"}}]}}") });
+            }
+
+            if (address.Host == "github.com")
+            {
+                var onward = new HttpResponseMessage(System.Net.HttpStatusCode.Found);
+                onward.Headers.Location = new Uri("https://release-assets.githubusercontent.com/file");
+                return Task.FromResult(onward);
+            }
+
+            return Task.FromResult(address.Host == "release-assets.githubusercontent.com" ? new HttpResponseMessage { Content = new ByteArrayContent(file) } : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+        }
+    }
+
+    private static async Task Itself(string work)
+    {
+        Checks.Section("\"Update Theseus\" in Settings");
+        string root = Path.Combine(work, "itself"), mods = Path.Combine(root, "mods"), data = Path.Combine(root, "data"), classes = Path.Combine(root, "game"), name = "Theseus.Test." + Guid.NewGuid().ToString("N"), program = Path.Combine(root, "new.exe");
+        Directory.CreateDirectory(mods);
+        Directory.CreateDirectory(data);
+        File.Copy(Path.Combine(Environment.SystemDirectory, "notepad.exe"), program);
+        string version = FileVersionInfo.GetVersionInfo(program).ProductVersion ?? "";
+        List<(string File, string Options)> ran = [];
+        var place = new Place
+        {
+            Programs = Here, Data = data, Channel = name, AlsoTrusted = [Me], Reader = new PretendReader(), IsElevated = _ => false, Internet = new NewVersion(File.ReadAllBytes(program), version),
+            RunInstaller = (file, options) => { lock (ran) { ran.Add((file, options)); } }
+        };
+        int Ran() { lock (ran) { return ran.Count; } }
+        string Log() => string.Join(" | ", Directory.GetFiles(Path.Combine(data, "logs")).SelectMany(ReadLines).TakeLast(12));
+        using var window = new PipeClient(Me, name);
+        window.Start();
+        async Task<Notice[]> Notices() => await window.Ask<Notice[]>(Commands.Notices) ?? [];
+
+        string? java = WindowsGameTests.Java();
+        if (java is null || !WindowsGameTests.Build(java, classes))
+        {
+            Checks.That("the fake game for this test is built", Environment.GetEnvironmentVariable("GITHUB_ACTIONS") is null);
+            return;
+        }
+
+        using (var service = new Protection(place))
+        {
+            await Until(() => window.Connected, 15);
+            var settings = (await window.Ask<AppSettings>(Commands.Settings))! with { ModsFolders = [mods] };
+            await window.Ask<AppSettings>(Commands.SetSettings, settings);
+            await window.Ask<bool>(Commands.CheckParts);
+            bool known = (await window.Ask<PartsAnswer>(Commands.Parts))!.NewTheseus == version;
+            await Task.Delay(50000);
+            Checks.That("\"Ask me first\" is the default, and then nothing installs by itself", !settings.UpdatesItself && known && Ran() == 0, $"{known} {version} {Log()}");
+
+            using var game = Process.Start(new ProcessStartInfo(Path.Combine(java, "bin", "javaw.exe"), ["-Xmx128m", "-cp", classes, "net.fabricmc.loader.impl.launch.knot.KnotClient", "--gameDir", root]) { WorkingDirectory = root, UseShellExecute = false })!;
+            bool playing = await Until(() => window.Ask<StatusAnswer>(Commands.Status).GetAwaiter().GetResult()!.Playing, 20);
+            await window.Ask<AppSettings>(Commands.SetSettings, settings with { UpdatesItself = true });
+            await Task.Delay(25000);
+            Checks.That("\"Automatic\" waits while Minecraft is open", playing && !game.HasExited && Ran() == 0, $"{playing} {game.HasExited} {Log()}");
+            game.Kill();
+            bool went = await Until(() => Ran() > 0, 40);
+            Checks.That("once it's closed, Theseus installs the checked file by itself", went && ran[0].File.StartsWith(data, StringComparison.OrdinalIgnoreCase) && ran[0].Options.StartsWith("/quiet /update", StringComparison.Ordinal) && File.ReadAllBytes(ran[0].File).AsSpan().SequenceEqual(File.ReadAllBytes(program)), Log());
+            await Task.Delay(15000);
+            Checks.That("and only once", Ran() == 1);
+            service.WriteEnd("asked");
+        }
+
+        await Until(() => !window.Connected, 5);
+        using (var service = new Protection(place)) // still the old version, so the new one didn't start
+        {
+            await Until(() => window.Connected, 15);
+            var news = await Notices();
+            await Task.Delay(50000);
+            Checks.That("when the old version comes back, the user hears it, and it isn't tried again by itself", news is [{ Kind: NoticeKind.TheseusUpdates } one] && one.Facts["Names"] == "Theseus" && (await window.Ask<PartsAnswer>(Commands.Parts))!.Trouble.Contains("old version came back") && Ran() == 1, $"{news.Length} {Ran()} {Log()}");
+            service.WriteEnd("asked");
+        }
+
+        await Until(() => !window.Connected, 5);
+        string folder = Path.Combine(data, "update");
+        Directory.CreateDirectory(folder);
+        new SealedTable<Theseus.Core.Updating.UpdateNote>(Path.Combine(folder, "note.txt"), MasterKey.Open(data).For("update")).Change(new Theseus.Core.Updating.UpdateNote { From = "0.0.1", To = Theseus.Core.Product.Version, ByItself = true });
+        using (var service = new Protection(place))
+        {
+            await Until(() => window.Connected, 15);
+            var news = await Notices();
+            Checks.That("after one that worked, it says which version it installed, and the old news is gone", news is [{ Kind: NoticeKind.TheseusUpdated } one] && one.Facts["Version"] == Theseus.Core.Product.Version, string.Join(", ", news.Select(n => n.Kind)) + Log());
+            service.WriteEnd("asked");
         }
     }
 

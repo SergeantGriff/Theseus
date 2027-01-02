@@ -79,6 +79,9 @@ public sealed record AppSettings
     public bool TellModUpdates { get; init; } = true;
     public bool TellTheseusUpdates { get; init; } = true;
     public bool StartWithWindows { get; init; } = true;
+
+    /// <summary>"Update Theseus": Automatic. Otherwise it's "Ask me first".</summary>
+    public bool UpdatesItself { get; init; }
     public bool AskBeforeLowering { get; init; } = true;
     public bool KeepLogs { get; init; } = true;
 

@@ -26,6 +26,12 @@ public sealed class PartsList
     /// <summary>The user said "Later", or was already told about these.</summary>
     public DateTime? Later { get; set; }
     public List<string> Told { get; set; } = [];
+
+    /// <summary>The last time that Theseus tried to update itself without being asked.</summary>
+    public DateTime? Tried { get; set; }
+
+    /// <summary>A version that was installed and didn't start here. It's only tried again when the user asks.</summary>
+    public string CameBack { get; set; } = "";
 }
 
 /// <summary>Asks GitHub once a day whether Theseus and the projects it's built from have newer versions. It never installs anything.</summary>
@@ -56,6 +62,21 @@ public sealed class Parts(Web web, SealedTable<PartsList> table, TimeProvider? c
 
     /// <summary>The newest version of Theseus, when it's newer than this one.</summary>
     public string NewTheseus => table.Data.Newest.GetValueOrDefault(Own) is { Length: > 0 } tag && Version.TryParse(tag.TrimStart('v'), out var next) && Version.TryParse(Product.Version, out var now) && next > now ? tag.TrimStart('v') : "";
+
+    /// <summary>The version that Theseus may install by itself now, or nothing: not one that didn't start here before, and one try a day.</summary>
+    public string Next => NewTheseus is { Length: > 0 } next && next != table.Data.CameBack && (table.Data.Tried is not { } last || (Now - last).Duration() > TimeSpan.FromDays(1)) ? next : "";
+
+    public void Tried()
+    {
+        table.Data.Tried = Now;
+        table.Save();
+    }
+
+    public void CameBack(string version)
+    {
+        table.Data.CameBack = version;
+        table.Save();
+    }
 
     public IReadOnlyList<PartView> Views() => [.. All.Select(p =>
     {
@@ -110,28 +131,35 @@ public sealed class Parts(Web web, SealedTable<PartsList> table, TimeProvider? c
         }
     }
 
+    // While Theseus updates itself, its own new version is no news, unless that didn't work.
+    private List<(string Name, string Key)> Open(bool updatesItself)
+    {
+        var open = Views().Where(v => v.HasUpdate).Select(v => (v.Part.Name, v.Part.Repository + " " + v.Newest)).ToList();
+        if (NewTheseus.Length > 0 && (!updatesItself || NewTheseus == table.Data.CameBack))
+        {
+            open.Insert(0, ("Theseus", Own + " " + NewTheseus));
+        }
+
+        return open;
+    }
+
     /// <summary>The names of what has an update and wasn't brought up yet. Empty while the user said "Later".</summary>
-    public IReadOnlyList<string> News()
+    public IReadOnlyList<string> News(bool updatesItself = false)
     {
         if (table.Data.Later is { } later && Now < later)
         {
             return [];
         }
 
-        var open = Views().Where(v => v.HasUpdate).Select(v => (v.Part.Name, Key: v.Part.Repository + " " + v.Newest)).ToList();
-        if (NewTheseus.Length > 0)
-        {
-            open.Insert(0, ("Theseus", Own + " " + NewTheseus));
-        }
-
+        var open = Open(updatesItself);
         return open.Exists(o => !table.Data.Told.Contains(o.Key)) ? [.. open.Select(o => o.Name)] : [];
     }
 
     /// <summary>The user was told about everything that's open now.</summary>
-    public void Told()
+    public void Told(bool updatesItself = false)
     {
         table.Data.Later = null;
-        table.Data.Told = [.. Views().Where(v => v.HasUpdate).Select(v => v.Part.Repository + " " + v.Newest), .. NewTheseus.Length > 0 ? new[] { Own + " " + NewTheseus } : []];
+        table.Data.Told = [.. Open(updatesItself).Select(o => o.Key)];
         table.Save();
     }
 

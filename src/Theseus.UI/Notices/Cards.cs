@@ -309,6 +309,9 @@ internal static class Cards
                 ]);
             }
 
+            case NoticeKind.TheseusUpdated:
+                return new Card("Theseus is updated", Look.Accent, true, [P($"Theseus installed version {news.Fact("Version")} by itself. Your settings, Quarantine and backups are still there."), SmallWindow.Buttons(Plain("What's new", () => shell.Browse(Shell.GitHub + "/releases/latest")), Gold("Close", close))]);
+
             default:
                 return null;
         }

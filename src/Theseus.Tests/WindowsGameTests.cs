@@ -172,7 +172,7 @@ internal static class WindowsGameTests
     private static void Link(string from, string to) =>
         Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{from}\" \"{to}\"") { CreateNoWindow = true })!.WaitForExit();
 
-    private static string? Java() => new[] { "JAVA_HOME_21_X64", "JAVA_HOME_17_X64", "JAVA_HOME_25_X64", "JAVA_HOME" }.Select(Environment.GetEnvironmentVariable)
+    internal static string? Java() => new[] { "JAVA_HOME_21_X64", "JAVA_HOME_17_X64", "JAVA_HOME_25_X64", "JAVA_HOME" }.Select(Environment.GetEnvironmentVariable)
         .FirstOrDefault(h => h is not null && File.Exists(Path.Combine(h, "bin", "javac.exe")));
 
     /// <summary>Builds the fake game into a folder, for the test of the installed program. Prints where Java is.</summary>
@@ -187,7 +187,7 @@ internal static class WindowsGameTests
         return 0;
     }
 
-    private static bool Build(string java, string classes)
+    internal static bool Build(string java, string classes)
     {
         Directory.CreateDirectory(classes);
         File.WriteAllText(Path.Combine(classes, "KnotClient.java"), FakeGame);

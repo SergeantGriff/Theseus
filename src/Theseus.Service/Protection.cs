@@ -136,7 +136,7 @@ public sealed class Protection : IDisposable
         _keeper.Busy = () => _busy;
         _parts = new Parts(_web, new SealedTable<PartsList>(Path.Combine(place.Data, "parts.txt"), _key.For("parts")));
         _update = new SelfUpdate(_web, Path.Combine(place.Data, "update"), _key.For("update"), _log.Write);
-        Safely("looking how the update went", () => _updateTrouble = _update.HowItWent());
+        Safely("looking how the update went", HowTheUpdateWent);
         _usage = new UsageHistory(Path.Combine(place.Data, "usage.txt")) { Keep = _settings.Now.SaveUsage };
         _keeper.NoticeChanged += n => Task.Run(() => _pipe?.Tell(Commands.NoticeEvent, n));
         _games = new GameGuard(_keeper, new WindowsPrograms { CloseWindows = CloseWindows }, Guarding, place.Data, _key, _log.Write, boot: _boot);
@@ -337,9 +337,14 @@ public sealed class Protection : IDisposable
             Safely("the internet", LookAtInternet);
             Safely("the numbers for Performance", MeasureItself);
             Safely("modpacks of other apps", AddPacks);
-            if (_settings.Now.TellTheseusUpdates && _parts.IsDue && _looks % 30 == 3)
+            if ((_settings.Now.TellTheseusUpdates || _settings.Now.UpdatesItself) && _parts.IsDue && _looks % 30 == 3)
             {
                 _ = Task.Run(() => Safely("looking for updates of Theseus", LookAtParts));
+            }
+
+            if (_looks > 3 && MayUpdateItself && !_updating && _parts.Next.Length > 0)
+            {
+                UpdateTheseus(byItself: true);
             }
 
             if (UserRights.Available && !_games.Playing)
@@ -558,12 +563,54 @@ public sealed class Protection : IDisposable
 
     // ---- its own updates, and what it uses
 
+    // Never in the middle of a game or a scan.
+    private bool MayUpdateItself => _settings.Now.UpdatesItself && !_games.Playing && !_keeper.Working;
+
+    private void HowTheUpdateWent()
+    {
+        _updateTrouble = _update.HowItWent();
+        if (_update.Ended is not { } update)
+        {
+            return;
+        }
+
+        if (_updateTrouble.Length > 0)
+        {
+            _parts.CameBack(update.To);
+            if (update.ByItself)
+            {
+                TellAboutParts();
+            }
+
+            return;
+        }
+
+        if (_keeper.Open("parts") is { } old && old.Facts.GetValueOrDefault("Names") == "Theseus")
+        {
+            _keeper.CloseNotice("parts"); // it still says that there's an update
+        }
+
+        if (update.ByItself)
+        {
+            _keeper.Tell("updated", NoticeKind.TheseusUpdated, new Dictionary<string, string> { ["Version"] = update.To });
+        }
+    }
+
     private void LookAtParts()
     {
-        if (_parts.Look(_stop.Token).GetAwaiter().GetResult() && _settings.Now.TellTheseusUpdates && _parts.News() is { Count: > 0 } news)
+        if (_parts.Look(_stop.Token).GetAwaiter().GetResult())
+        {
+            TellAboutParts();
+        }
+    }
+
+    private void TellAboutParts()
+    {
+        bool itself = _settings.Now.UpdatesItself;
+        if (_settings.Now.TellTheseusUpdates && _parts.News(itself) is { Count: > 0 } news)
         {
             _keeper.Tell("parts", NoticeKind.TheseusUpdates, new Dictionary<string, string> { ["Count"] = news.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), ["Names"] = string.Join(", ", news) });
-            _parts.Told();
+            _parts.Told(itself);
         }
     }
 
@@ -1035,7 +1082,7 @@ public sealed class Protection : IDisposable
     }
 
     // One at a time. The window only hears that it began, because Theseus stops in the middle of it.
-    private void UpdateTheseus()
+    private void UpdateTheseus(bool byItself = false)
     {
         lock (_changing)
         {
@@ -1052,7 +1099,21 @@ public sealed class Protection : IDisposable
         {
             try
             {
-                string next = await _update.Get(f => System.Diagnostics.FileVersionInfo.GetVersionInfo(f).ProductVersion ?? "", _stop.Token);
+                string next = await _update.Get(f => System.Diagnostics.FileVersionInfo.GetVersionInfo(f).ProductVersion ?? "", _stop.Token, byItself);
+                if (byItself)
+                {
+                    if (!MayUpdateItself)
+                    {
+                        // The user started Minecraft or changed their mind during the download. It tries again when it may.
+                        _log.Write($"Theseus {next} waits, because now isn't a good time");
+                        _update.CleanUp();
+                        _updating = false;
+                        return;
+                    }
+
+                    _parts.Tried();
+                }
+
                 _log.Write($"installing Theseus {next}");
                 string options = $"/quiet /update /log \"{_update.Log}\"";
                 if (_place.RunInstaller is { } run)
@@ -1074,8 +1135,13 @@ public sealed class Protection : IDisposable
             {
                 _log.Write("the update didn't work: " + ex.Message);
                 _updateTrouble = ex is InvalidOperationException ? ex.Message : "The update couldn't be saved on this PC. Nothing was changed.";
-                _updating = false;
+                if (byItself)
+                {
+                    _parts.Tried();
+                }
+
                 _update.CleanUp();
+                _updating = false;
             }
         });
     }

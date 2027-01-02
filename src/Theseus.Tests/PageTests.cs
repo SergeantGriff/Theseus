@@ -189,6 +189,20 @@ internal static class PageTests
         bool quiet = parts.News().Count == 0;
         clock.Now += TimeSpan.FromDays(3.1);
         Checks.That("it's said once, and “Later” brings it up again", once && quiet && parts.News().Count == 2 && parts.IsDue);
+
+        // "Update Theseus": Automatic.
+        bool may = parts.Next == "9.9", silent = parts.News(updatesItself: true).SequenceEqual(["Rempart"]);
+        parts.Tried();
+        bool waits = parts.Next == "";
+        clock.Now += TimeSpan.FromDays(1.1);
+        Checks.That("Theseus may install its own new version, once a day, and then that's no news", may && silent && waits && parts.Next == "9.9");
+        parts.Told(updatesItself: true);
+        bool nothing = parts.News(updatesItself: true).Count == 0, asks = parts.News().Contains("Theseus");
+        parts.CameBack("9.9");
+        bool never = parts.Next == "" && parts.News(updatesItself: true).SequenceEqual(["Theseus", "Rempart"]);
+        own = "v9.10";
+        await parts.Look(default);
+        Checks.That("a version that didn't start here isn't tried again, but the user hears of it, and the one after it is", nothing && asks && never && parts.Next == "9.10");
         code = 0;
         Checks.That("no internet", !await parts.Look(default) && parts.Views().Any(v => v.HasUpdate));
     }
