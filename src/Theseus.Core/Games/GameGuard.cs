@@ -147,7 +147,7 @@ public sealed class GameGuard : IDisposable
             else if (!paused)
             {
                 // It went on in the meantime, and somebody may be playing already. So it gets to save first.
-                var game = new Game(program, folder, [], []);
+                var game = new Game(program, folder, _keeper.AlreadyPlaying(folder, program.Started, answer.StillScanning), []);
                 Add(game);
                 keep = true;
                 _ = Close(game);

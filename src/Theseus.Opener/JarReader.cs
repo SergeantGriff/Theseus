@@ -132,10 +132,36 @@ internal sealed class JarReader
             place += 46 + name + extra + comment;
         }
 
-        if (Entries.Count != count)
+        // With something in front of the first file, Java still finds its way, but not every reader sees a .jar.
+        if (Entries.Count != count || (Entries.Count > 0 && U4(Read(0, 4), 0) != FileMark))
         {
             Problem ??= TwoWays;
         }
+    }
+
+    /// <summary>
+    /// Whether Java could open this as a .jar, whatever it starts with. Java only looks at the end, so a picture or a text can
+    /// be a .jar too.
+    /// </summary>
+    public static bool IsHidden(ReadOnlySpan<byte> data)
+    {
+        int first = Math.Max(0, data.Length - EndSize - MostComment);
+        for (int at = data.Length - EndSize; at >= first; at--)
+        {
+            at = data[first..(at + 4)].LastIndexOf("PK\u0005\u0006"u8) is >= 0 and int found ? first + found : -1;
+            if (at < 0)
+            {
+                return false;
+            }
+
+            uint size = U4(data, at + 12);
+            if (at + EndSize + U2(data, at + 20) == data.Length || (size > 0 && size <= at && U4(data, at - (int)size) == ListMark))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Numbers that don't fit are in a field of their own, always in this order.

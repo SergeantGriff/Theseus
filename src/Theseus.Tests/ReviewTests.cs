@@ -141,6 +141,21 @@ internal static class ReviewTests
             Checks.That("and one that came later still is", pc.InQuarantine is [{ Ran: false }] && pc.Notices is [{ Kind: NoticeKind.DangerousBlocked }], pc.State);
         }
 
+        using (var pc = new TestPc(work))
+        {
+            pc.Put("x.jar", Good);
+            pc.Run();
+            pc.Keeper.Dispose();
+            pc.Put("latest.log", "played", Path.Combine(pc.Game, "logs"));
+            File.SetLastWriteTimeUtc(Path.Combine(pc.Game, "logs", "latest.log"), pc.Clock.Now.UtcDateTime.AddMinutes(5)); // Minecraft ran while Theseus was off
+            pc.Start();
+            pc.Run();
+            pc.Engines[TestPc.Sha(Good)] = 30;
+            pc.Clock.Now += TimeSpan.FromDays(8);
+            pc.Run(20);
+            Checks.That("a mod that Theseus knew, and that was played with while it was off, counts as one that ran", pc.InQuarantine is [{ Ran: true }], pc.State);
+        }
+
         // "Ask me first": the user played with a mod that Theseus had called dangerous. Then Theseus starts again.
         using (var pc = new TestPc(work, settings: new GuardSettings { WhenDangerous = WhenDangerous.AskMeFirst }))
         {
@@ -179,8 +194,18 @@ internal static class ReviewTests
                 }
 
                 Checks.That("Minecraft doesn't start with a new mod that another program keeps closed", !allowed && pc.Notices is [{ Kind: NoticeKind.MinecraftStopped }], pc.State);
+                Checks.That("the notification can say which one, and that there's no old version to play with", pc.Keeper.Waiting(pc.Mods) is { Mods.Count: 0, Closed: ["x.jar"], HasOld: false, SecondsLeft: null });
                 pc.Keeper.PlayWith(pc.Mods);
-                Checks.That("unless the user says so", pc.Keeper.MayStart(pc.Mods).Allowed);
+                bool now = pc.Keeper.MayStart(pc.Mods).Allowed;
+                pc.Keeper.Dispose();
+                pc.Start();
+                for (int i = 0; i < 8; i++)
+                {
+                    pc.Clock.Now += TimeSpan.FromSeconds(20);
+                    pc.Keeper.Step();
+                }
+
+                Checks.That("unless the user says so, also after a restart of Theseus", now && pc.Keeper.MayStart(pc.Mods).Allowed && pc.Keeper.Waiting(pc.Mods) is null, pc.State);
             }
 
             pc.Clock.Now += TimeSpan.FromMinutes(6);
@@ -207,7 +232,7 @@ internal static class ReviewTests
             var programs = new Programs();
             using var guard = Guard(pc, programs, mostPause: 0.2);
             pc.Reader.Go.Reset();
-            pc.Put("x.jar", "x");
+            pc.Put("x.jar", "x KNOWN");
             using var started = new ManualResetEventSlim();
             var busy = Task.Run(() => pc.Keeper.Show((_, _, _) =>
             {
@@ -222,6 +247,8 @@ internal static class ReviewTests
             busy.Wait();
             Checks.That("a game that went on because deciding took too long gets to save before it closes", game.What == "paused, resumed, asked", game.What);
             pc.Reader.Go.Set();
+            pc.Run(20);
+            Checks.That("and a mod that it loaded in the meantime counts as one that ran", pc.InQuarantine is [{ Ran: true }] && pc.Notices.Any(n => n.Kind == NoticeKind.DangerousRan), pc.State);
         }
     }
 
@@ -458,6 +485,7 @@ internal static class ReviewTests
             StopPoint.Reached = null;
         }
 
+        HalfUpdateOfADeletedGame(work);
         string game = Path.Combine(root, "game"), away = Path.Combine(root, "unplugged");
         Directory.Move(game, away);
         using (var pc = new TestPc(work, installed: false, again: root))
@@ -469,6 +497,50 @@ internal static class ReviewTests
             pc.Clock.Now += TimeSpan.FromMinutes(6);
             pc.Run(40);
             Checks.That("a power cut in the middle of an update, and the drive is away at the next start: one version is there in the end", pc.InMods is ["lamp-2.jar"] or ["lamp-1.jar"], pc.State);
+        }
+    }
+
+    private static void HalfUpdateOfADeletedGame(string work)
+    {
+        string root;
+        using (var pc = WithUpdate(work, out string path))
+        {
+            root = pc.Root;
+            pc.Keeper.UpdateMods([path]);
+            StopPoint.Reached = n => { if (n == "u-old-off") { throw new InvalidOperationException("power cut"); } };
+            try
+            {
+                pc.Run();
+            }
+            catch (InvalidOperationException)
+            {
+                // The power is gone.
+            }
+
+            StopPoint.Reached = null;
+        }
+
+        using (var pc = new TestPc(work, installed: false, again: root))
+        {
+            Directory.Delete(pc.Game, true); // the user deleted that game, and plays another one
+            string other = Path.Combine(root, "game2", "mods");
+            pc.Settings = pc.Settings with { ModsFolders = [pc.Mods, other] };
+            pc.Modrinth.Versions.AddRange([new("lamp", "1.0", "gives=lamp v=1.0", "lamp-1.jar") { Published = new(2026, 1, 1) }, new("lamp", "2.0", "gives=lamp v=2.0", "lamp-2.jar")]);
+            pc.Put("latest.log", "[main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.16.9\n", Path.Combine(root, "game2", "logs"));
+            string mine = pc.Put("lamp-1.jar", "gives=lamp v=1.0", other);
+            pc.Start();
+            pc.Run();
+            for (int i = 0; i < 9; i++)
+            {
+                pc.Clock.Now += TimeSpan.FromDays(1);
+                pc.Run(4);
+            }
+
+            pc.Keeper.CheckForUpdates();
+            pc.Run();
+            pc.Keeper.UpdateMods([mine]);
+            pc.Run(20);
+            Checks.That("a half update of a game that was deleted doesn't keep other games from being updated", Directory.GetFiles(other) is [var one] && Path.GetFileName(one) == "lamp-2.jar", string.Join(", ", Directory.GetFiles(other).Select(Path.GetFileName)) + " " + string.Join(" | ", pc.Log.TakeLast(6)));
         }
     }
 }

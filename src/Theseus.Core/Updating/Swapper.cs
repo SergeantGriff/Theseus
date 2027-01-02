@@ -24,7 +24,8 @@ public sealed class Swapper(SealedTable<UpdateList> table, string oldFolder, Act
     /// Does the job that's written down, from wherever it got to. Returns whether the mods were swapped. When a file is in
     /// use, or the user isn't logged in, it fails with that exception and the next try goes on.
     /// </summary>
-    public bool Finish(bool keepOld)
+    /// <param name="giveUp">The mods folder is gone for good, so there's nothing left to finish.</param>
+    public bool Finish(bool keepOld, bool giveUp = false)
     {
         var job = Data.Job!;
         if (job.Step == SwapStep.Preparing)
@@ -44,7 +45,7 @@ public sealed class Swapper(SealedTable<UpdateList> table, string oldFolder, Act
         }
 
         // A folder that isn't there, maybe on a USB drive, says nothing about the files in it. Nothing gets decided until it's back.
-        if (job.Mods.Exists(m => !ModFile.HasFolder(m.New)))
+        if (!giveUp && job.Mods.Exists(m => !ModFile.HasFolder(m.New)))
         {
             throw new IOException("the mods folder isn't there right now");
         }

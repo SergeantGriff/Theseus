@@ -36,7 +36,7 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
     };
 
     private int _entries;
-    private long _read;
+    private long _read, _skimmed;
 
     /// <summary>Set when part of the mod couldn't be read. Such a mod is never called clean.</summary>
     public string? Problem { get; private set; }
@@ -72,9 +72,20 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
                 bool code = ClassFile.LooksLikeOne(start.AsSpan(0, got));
                 bool packed = got == 4 && start[0] == 'P' && start[1] == 'K' && start[2] == 3 && start[3] == 4;
                 bool text = TextEndings.Contains(Path.GetExtension(entry.Name));
+                if (got == 0)
+                {
+                    continue;
+                }
+
+                if (entry.Name.EndsWith('/'))
+                {
+                    Problem ??= "a folder in it has content"; // Java reads that as a file, and other readers skip it
+                }
+
                 if (!code && !packed && !text)
                 {
-                    continue; // pictures, sounds and the like
+                    LookFor(stream, start.AsSpan(0, got)); // pictures, sounds and the like
+                    continue;
                 }
 
                 byte[]? data = ReadRest(stream, start.AsSpan(0, got));
@@ -91,7 +102,17 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
                         return;
                     }
                 }
-                else if (packed)
+                else if (!packed && JarReader.IsHidden(data))
+                {
+                    Problem ??= Hidden;
+                }
+
+                if (data is null)
+                {
+                    continue;
+                }
+
+                if (packed)
                 {
                     inside.Add((entry.Name, where, data));
                 }
@@ -126,6 +147,43 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
                     Problem ??= "a mod packed inside it can't be opened";
                 }
             }
+        }
+    }
+
+    private const string Hidden = "a mod is hidden in one of its files";
+
+    // A picture or a sound can also be a mod, when Java is told to open it as one. Of a very big one, only the end is kept.
+    private void LookFor(Stream stream, ReadOnlySpan<byte> start)
+    {
+        const int most = 32 << 20, end = 1 << 17;
+        var kept = new MemoryStream();
+        kept.Write(start);
+        var part = new byte[81920];
+        bool whole = true;
+        int n;
+        while ((n = stream.Read(part, 0, part.Length)) > 0)
+        {
+            _skimmed += n;
+            if (_skimmed > limits.Everything * 4)
+            {
+                Problem ??= "it unpacks to far more than a real mod";
+                return;
+            }
+
+            kept.Write(part, 0, n);
+            if (kept.Length > most)
+            {
+                byte[] last = kept.GetBuffer().AsSpan((int)kept.Length - end, end).ToArray();
+                kept.SetLength(0);
+                kept.Write(last);
+                whole = false;
+            }
+        }
+
+        var data = kept.GetBuffer().AsSpan(0, (int)kept.Length);
+        if (JarReader.IsHidden(data) || (!whole && data.LastIndexOf("PK\u0005\u0006"u8) >= 0))
+        {
+            Problem ??= Hidden;
         }
     }
 

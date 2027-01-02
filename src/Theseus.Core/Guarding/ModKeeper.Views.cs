@@ -221,17 +221,18 @@ public sealed partial class ModKeeper
         {
             var settings = _settings();
             var mods = StillScanningIn(modsFolder, settings);
-            if (mods.Count == 0)
+            var closed = ClosedIn(modsFolder).Select(f => Path.GetFileName(f)).ToList();
+            if (mods.Count + closed.Count == 0)
             {
                 _waitingSince = null;
                 return null;
             }
 
             _waitingSince ??= Now;
-            var left = TimeLeft(mods, settings);
+            var left = mods.Count == 0 ? null : TimeLeft(mods, settings);
             double gone = (Now - _waitingSince.Value).TotalSeconds;
             return new WaitView([.. mods.Select(m => View(m, settings))], left is { } time ? Math.Max(1, (int)time.TotalSeconds) : null,
-                left is { } rest ? Math.Clamp(gone / (gone + rest.TotalSeconds + 1), 0.05, 0.95) : 0.5, mods.TrueForAll(m => OldOf(m.Record.Sha256) is not null), !_memory.Data.FirstScanDone && mods.Exists(m => m.WasHereBefore));
+                left is { } rest ? Math.Clamp(gone / (gone + rest.TotalSeconds + 1), 0.05, 0.95) : 0.5, mods.Count > 0 && mods.TrueForAll(m => OldOf(m.Record.Sha256) is not null), !_memory.Data.FirstScanDone && mods.Exists(m => m.WasHereBefore), closed);
         }
     }
 

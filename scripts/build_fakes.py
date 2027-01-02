@@ -127,6 +127,22 @@ def second_end(good, bad):
     return good_files + padded(good_list, note) + end_of(good_count, size, good_at, bad_files + padded(moved(bad_list, bad_at - (bad_list_at - good_at))) + big)
 
 
+def in_front(jar, more=b"\x89PNG\r\n\x1a\n"):
+    """Java looks at the end, so it still opens this. Others look at the start, and see a picture."""
+    files, listed, count = split(jar)
+    return more + files + moved(listed, len(more)) + end_of(count, len(listed), len(more) + len(files))
+
+
+def folder_name(jar):
+    """Java loads code from a name that ends in a slash. Others skip it, because that's how folders are written."""
+    with zipfile.ZipFile(io.BytesIO(jar)) as z:
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as to:
+            for name in z.namelist():
+                to.writestr(zipfile.ZipInfo(name + ("/" if name.endswith(".class") else ""), (2026, 1, 1, 0, 0, 0)), z.read(name), zipfile.ZIP_DEFLATED)
+        return data.getvalue()
+
+
 def false_size(jar):
     """Every file says that it's empty."""
     files, listed, count = split(jar)
@@ -166,6 +182,10 @@ fakes = {
     "two-lists-one-end.jar": (one_end(mod("Clean"), mod("KnownMalware")), "Hold"),
     "two-lists-second-end.jar": (second_end(mod("Clean"), downloader), "Hold"),
     "two-lists-packed-inside.jar": (mod("Clean", more={"META-INF/jars/lib.jar": two_ends(mod("Clean"), thief)}), "Hold"),
+    "code-named-like-a-folder.jar": (folder_name(downloader), "Hold"),
+    "something-in-front.jar": (in_front(mod("TokenThief")), "Quarantine"),
+    "mod-hidden-in-a-picture.jar": (mod("Clean", more={"META-INF/jars/lib.jar": in_front(thief)}), "Hold"),
+    "mod-hidden-after-a-text.jar": (mod("Clean", more={"assets/fake/lib.json": in_front(thief, b'{"a": 1}')}), "Hold"),
     "unpacks-to-far-too-much.jar": (mod("Clean", more={"data/huge.json": b"\0" * (300 << 20)}), "Hold"),
 }
 expected = {}

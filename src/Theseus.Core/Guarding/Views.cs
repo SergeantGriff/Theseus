@@ -84,4 +84,5 @@ public sealed record AskedView(string Path, string Problem, ModView? Mod);
 /// <summary>What the window needs while Minecraft waits for a scan.</summary>
 /// <param name="Mods">The new mods that aren't done.</param>
 /// <param name="HasOld">Theseus has the old version of every one of them.</param>
-public sealed record WaitView(IReadOnlyList<ModView> Mods, int? SecondsLeft, double Progress, bool HasOld, bool FirstScan);
+/// <param name="Closed">The names of new mods that can't be opened, because another program uses them.</param>
+public sealed record WaitView(IReadOnlyList<ModView> Mods, int? SecondsLeft, double Progress, bool HasOld, bool FirstScan, IReadOnlyList<string>? Closed = null);

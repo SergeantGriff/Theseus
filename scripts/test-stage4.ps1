@@ -289,7 +289,7 @@ function Set-Off([string[]]$Changes) {
     & takeown.exe /f $data /r /a /d y | Out-Null
     & icacls.exe $data /grant '*S-1-5-32-544:(OI)(CI)F' /t /q | Out-Null
     Remove-Item "$data\updates.txt*" # so it looks for mod updates right away, instead of tomorrow
-    & dotnet $tests --set $data @Changes
+    for ($i = 0; $i -lt 5; $i++) { & dotnet $tests --set $data @Changes; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep -Seconds 1 } # an antivirus program may still have the file open
     $worked = $LASTEXITCODE -eq 0 -and $code -eq 0
     & sc.exe start Theseus | Out-Null
     & sc.exe start TheseusGuard | Out-Null

@@ -402,9 +402,17 @@ public sealed class Protection : IDisposable
 
             _log.Write($"{changes.Count} settings are different after a crash");
             bool putBack = _settings.Now.IfSettingsChanged == IfSettingsChanged.Automatic && !_games.Playing;
-            if (putBack)
+            try
             {
-                _copies.Restore(last.Id);
+                if (putBack)
+                {
+                    _copies.Restore(last.Id);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                putBack = false; // then the user hears about it, and decides
+                _log.Write("the settings couldn't be put back: " + ex.Message);
             }
 
             _keeper.Tell("settings:" + game, NoticeKind.SettingsChanged, new Dictionary<string, string>

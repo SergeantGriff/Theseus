@@ -199,7 +199,9 @@ internal sealed class PlayWindow : SmallWindow
 
     private static IEnumerable<UIElement?> Inside(Shell shell, string folder, WaitView wait, Action close)
     {
-        int n = wait.Mods.Count;
+        bool closed = wait.Mods.Count == 0 && wait.Closed is { Count: > 0 }; // another program is using them, so there's nothing to hold or to replace
+        int n = closed ? wait.Closed!.Count : wait.Mods.Count;
+        string first = closed ? wait.Closed![0] : n == 0 ? "" : wait.Mods[0].Name;
         string them = n == 1 ? "this mod" : "these mods";
         void Do(string what)
         {
@@ -208,7 +210,14 @@ internal sealed class PlayWindow : SmallWindow
         }
 
         yield return Ui.Text($"{When.Many(n, wait.FirstScan ? "mod" : "new mod")} {(n == 1 ? "has" : "have")} not been fully scanned.", Look.OrangeText, line: 27);
-        yield return Ui.Mixed(Look.Text, 27, Ui.In(Look.Title, n == 0 ? "" : wait.Mods[0].Name + (n > 1 ? $" and {n - 1} more" : "")), Ui.Break(), $"If {(n == 1 ? "it has" : "one of them has")} malware, it can steal your passwords as soon as Minecraft starts.");
+        yield return Ui.Mixed(Look.Text, 27, Ui.In(Look.Title, first + (n > 1 ? $" and {n - 1} more" : "")), Ui.Break(), $"If {(n == 1 ? "it has" : "one of them has")} malware, it can steal your passwords as soon as Minecraft starts.");
+        if (closed)
+        {
+            yield return Ui.Text($"Another program is using {(n == 1 ? "it" : "them")}, so Theseus can't scan {(n == 1 ? "it" : "them")} yet.", Look.Quiet, line: 27);
+            yield return Buttons(Ui.Button("Play with " + them, () => Do(Commands.PlayWith)), Ui.Button("Wait for the scan", close, gold: true));
+            yield break;
+        }
+
         yield return Ui.Progress(wait.Progress, 14, "Scan progress");
         yield return Ui.Text(wait.SecondsLeft is { } left ? When.About(left) + " left." : "VirusTotal isn't responding, so nobody knows how long it takes.", Look.Quiet, line: 27);
         yield return Buttons(Ui.Button("Play with " + them, () => Do(Commands.PlayWith)), wait.HasOld ? Ui.Button("Use my old version", () => Do(Commands.PlayWithOld)) : wait.FirstScan ? Ui.Button("Close", close) : Ui.Button("Play without " + them, () => Do(Commands.PlayWithout)));

@@ -58,8 +58,8 @@ public sealed partial class ModKeeper : IDisposable
     // Files may have come in, and Minecraft may have run with them, while Theseus was off or paused.
     private bool _wasAway = true;
 
-    // New mods that another program keeps to itself, so nobody can say what's in them. And the ones that the user plays with anyway.
-    private readonly HashSet<string> _cannotOpen = new(StringComparer.OrdinalIgnoreCase), _playAnyway = new(StringComparer.OrdinalIgnoreCase);
+    // New mods that another program keeps to itself, so nobody can say what's in them.
+    private readonly HashSet<string> _cannotOpen = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _lastLook;
 
     public ModKeeper(string dataFolder, MasterKey key, IModReader reader, VirusTotal virusTotal, ModRecords records, Func<GuardSettings> settings,
@@ -407,6 +407,7 @@ public sealed partial class ModKeeper : IDisposable
             }
 
             _cannotOpen.RemoveWhere(f => !ModFile.Exists(f) && ModFile.HasFolder(f));
+            _changed |= _memory.Data.PlayAnyway.RemoveAll(f => !ModFile.Exists(f) && ModFile.HasFolder(f)) > 0;
         }
 
         foreach (string gone in _settling.Keys.Where(f => !_unfinished.Contains(f)).ToList())
@@ -449,6 +450,12 @@ public sealed partial class ModKeeper : IDisposable
         {
             long size = file.Length, changed = file.LastWriteTimeUtc.Ticks;
             bool known = Files.TryGetValue(path, out var before) && before.Size == size && before.Changed == changed;
+            if (known && inMods && _wasAway && Mods.TryGetValue(before!.Sha256, out var old) && old is { Ran: null } && PlayedSince(file, old.Added) is { } played)
+            {
+                old.Ran = played; // the user played with it while Theseus wasn't there
+                _changed = true;
+            }
+
             if (known && !(readAll && before!.Sha256.Length > 0))
             {
                 return;
@@ -474,7 +481,7 @@ public sealed partial class ModKeeper : IDisposable
             string sha256 = !inMods && file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !NamesAPack(path) ? "" : ModFile.Sha256Of(path);
             _later.Remove(path);
             _cannotOpen.Remove(path);
-            _playAnyway.Remove(path);
+            _changed |= _memory.Data.PlayAnyway.RemoveAll(f => HeldMods.Same(f, path)) > 0;
             if (known && before!.Sha256 == sha256)
             {
                 return;
@@ -575,14 +582,14 @@ public sealed partial class ModKeeper : IDisposable
     }
 
     // For what happened while Theseus wasn't there to see it: Minecraft rewrites this log every time it starts.
-    private static DateTime? PlayedSince(FileInfo mod)
+    private static DateTime? PlayedSince(FileInfo mod, DateTime? since = null)
     {
         for (var folder = mod.Directory; folder is not null; folder = folder.Parent)
         {
             if (folder.Name.Equals("mods", StringComparison.OrdinalIgnoreCase) && folder.Parent is { } game)
             {
                 var log = new FileInfo(Path.Combine(game.FullName, "logs", "latest.log"));
-                return log.Exists && log.LastWriteTimeUtc > mod.CreationTimeUtc ? log.LastWriteTimeUtc : null;
+                return log.Exists && log.LastWriteTimeUtc > mod.CreationTimeUtc && !(log.LastWriteTimeUtc <= since) ? log.LastWriteTimeUtc : null;
             }
         }
 

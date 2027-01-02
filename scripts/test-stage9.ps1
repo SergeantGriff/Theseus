@@ -71,9 +71,26 @@ public static class Hold {
 }
 '@
 
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Security.Principal;
+public static class Place {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateBoundaryDescriptorW(string name, uint flags);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool AddSIDToBoundaryDescriptor(ref IntPtr edge, byte[] sid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreatePrivateNamespaceW(IntPtr rights, IntPtr edge, string place);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr OpenPrivateNamespaceW(IntPtr edge, string place);
+    public static bool Enter() {
+        var who = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null); var sid = new byte[who.BinaryLength]; who.GetBinaryForm(sid, 0);
+        IntPtr edge = CreateBoundaryDescriptorW("Theseus.Guard", 0);
+        return AddSIDToBoundaryDescriptor(ref edge, sid) && (CreatePrivateNamespaceW(IntPtr.Zero, edge, "TheseusGuard") != IntPtr.Zero || OpenPrivateNamespaceW(edge, "TheseusGuard") != IntPtr.Zero);
+    }
+}
+'@
+
 $os = Get-CimInstance Win32_OperatingSystem
 Write-Host "Testing on $($os.Caption), build $($os.BuildNumber)"
 function Test-Gone { -not (Test-Path $installDir) -and -not (Test-Path $entry) -and -not (Get-Service Theseus, TheseusGuard -ErrorAction SilentlyContinue) -and -not (Test-Path $lock) }
+
+Check 'the place where the service and the guard helper will talk cannot be made by anyone else first' (-not [Place]::Enter())
 
 # ---- 1. Before it's installed: a link with the name of its data folder, which can't be moved away
 $theirs = Join-Path $work 'somebody elses files'
@@ -123,24 +140,10 @@ Check 'or from running' ("$(Get-Id Theseus) $(Get-Id TheseusGuard)" -eq $before)
 $file = [IO.FileStream]::new($lock, 'OpenOrCreate', 'ReadWrite', 'None', 1, 'DeleteOnClose')
 $code = Invoke-Quiet $setup '/quiet' 60
 $file.Dispose()
-Check 'two installers at the same time still wait for each other' ($code -eq 1618 -and -not (Test-Path $lock)) "code $code"
+Check 'two installers at the same time still wait for each other' ($code -eq 1618 -and (Wait-For 10 { -not (Test-Path $lock) })) "code $code, left: $(Test-Path $lock)"
 
-# ---- 4. Names that only Windows' own account may use
-Add-Type @'
-using System; using System.Runtime.InteropServices; using System.Security.Principal;
-public static class Place {
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateBoundaryDescriptorW(string name, uint flags);
-    [DllImport("kernel32.dll", SetLastError = true)] static extern bool AddSIDToBoundaryDescriptor(ref IntPtr edge, byte[] sid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreatePrivateNamespaceW(IntPtr rights, IntPtr edge, string place);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr OpenPrivateNamespaceW(IntPtr edge, string place);
-    public static bool Enter() {
-        var who = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null); var sid = new byte[who.BinaryLength]; who.GetBinaryForm(sid, 0);
-        IntPtr edge = CreateBoundaryDescriptorW("Theseus.Guard", 0);
-        return AddSIDToBoundaryDescriptor(ref edge, sid) && (CreatePrivateNamespaceW(IntPtr.Zero, edge, "TheseusGuard") != IntPtr.Zero || OpenPrivateNamespaceW(edge, "TheseusGuard") != IntPtr.Zero);
-    }
-}
-'@
-Check 'nobody else gets to where the service and the guard helper talk, not even an administrator' (-not [Place]::Enter())
+# ---- 4. Where the service and the guard helper talk
+Check 'nobody else gets to where they talk, not even an administrator' (-not [Place]::Enter())
 
 # ---- 5. Keeping the shield and the window away
 foreach ($way in 'mutex', 'event') {

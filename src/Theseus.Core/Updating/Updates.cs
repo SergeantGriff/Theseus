@@ -120,6 +120,9 @@ public sealed class SwapJob
     public SwapStep Step { get; set; }
     public List<Swap> Mods { get; set; } = [];
     public bool IsGoingBack { get; set; }
+
+    /// <summary>Since when its folder is gone.</summary>
+    public DateTime? Away { get; set; }
 }
 
 public sealed class UpdateList

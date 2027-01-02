@@ -93,7 +93,7 @@ public sealed class PipeServer : IDisposable
     private readonly ConcurrentDictionary<Caller, byte> _callers = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _waiting;
-    private string _refused = "";
+    private HashSet<string> _refused = [];
     private DateTime _refusedAt;
 
     public PipeServer(PipeRules rules)
@@ -142,9 +142,13 @@ public sealed class PipeServer : IDisposable
                 next = null;
                 await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
                 next = Open(first: false);
-                if (Check(pipe) is not { } caller)
+                if (Check(pipe, out bool leaves) is not { } caller)
                 {
-                    await pipe.DisposeAsync().ConfigureAwait(false);
+                    if (!leaves)
+                    {
+                        await pipe.DisposeAsync().ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
@@ -185,8 +189,28 @@ public sealed class PipeServer : IDisposable
         }
     }
 
-    private Caller? Check(NamedPipeServerStream pipe)
+    // Nobody waits for this. The other side might be a program that stands still on purpose.
+    private static async Task SayGoodbye(NamedPipeServerStream pipe)
     {
+        await using (pipe.ConfigureAwait(false))
+        {
+            try
+            {
+                using var limit = new CancellationTokenSource(2000);
+                await Message.Write(pipe, new Message { T = "evt", Cmd = Commands.OtherUser }, limit.Token).ConfigureAwait(false);
+                await Task.Delay(2000).ConfigureAwait(false); // time to read it
+            }
+            catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
+            {
+                // It's gone already.
+            }
+        }
+    }
+
+    /// <param name="leaves">It gets one more message, and is closed after that.</param>
+    private Caller? Check(NamedPipeServerStream pipe, out bool leaves)
+    {
+        leaves = false;
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out int id))
         {
             return null;
@@ -205,18 +229,9 @@ public sealed class PipeServer : IDisposable
         if (_rules.Owner() is { Length: > 0 } owner && Programs.UserOf(program) != owner && !_rules.IsElevated(program))
         {
             Refused("refused the window of another user of this PC");
-            try
-            {
-                using var limit = new CancellationTokenSource(2000);
-                Message.Write(pipe, new Message { T = "evt", Cmd = Commands.OtherUser }, limit.Token).GetAwaiter().GetResult();
-                pipe.WaitForPipeDrain();
-            }
-            catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
-            {
-                // It's gone already.
-            }
-
             program.Dispose();
+            _ = SayGoodbye(pipe);
+            leaves = true;
             return null;
         }
 
@@ -226,9 +241,13 @@ public sealed class PipeServer : IDisposable
     // A program that tries over and over can't fill the log.
     private void Refused(string what)
     {
-        if (what != _refused || Now - _refusedAt > TimeSpan.FromMinutes(1))
+        if ((Now - _refusedAt).Duration() > TimeSpan.FromMinutes(1))
         {
-            (_refused, _refusedAt) = (what, Now);
+            (_refused, _refusedAt) = ([], Now);
+        }
+
+        if (_refused.Count < 5 && _refused.Add(what))
+        {
             _rules.Log(what);
         }
     }

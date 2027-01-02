@@ -129,7 +129,7 @@ internal static class WindowsIntegration
         if (!IsOurs(new DirectoryInfo(DataDir)))
         {
             log.Warn($"{DataDir} isn't Theseus's own folder, so it stays as it is.");
-            return [DataDir];
+            return [];
         }
 
         Native.EnablePrivilege("SeTakeOwnershipPrivilege");

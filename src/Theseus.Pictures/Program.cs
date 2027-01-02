@@ -247,6 +247,7 @@ internal static class Program
         }
 
         Picture("MinecraftStopped", Around(CardOf(shell, Examples.Notice(NoticeKind.MinecraftStopped, weak), [weak], false, Examples.Wait)), 550, double.NaN);
+        Picture("extra-MinecraftStopped-closed", Around(CardOf(shell, Examples.Notice(NoticeKind.MinecraftStopped), [], false, Examples.Wait with { Mods = [], Closed = ["example-lamps-2.1.jar"], SecondsLeft = null })), 550, double.NaN);
         var tray = new StatusAnswer { Methods = new Dictionary<string, string> { ["VirusTotal"] = "Working" } };
         string chosen = "";
         Picture("Tray", Around(TrayIcon.Menu(tray, c => chosen = c)), 520, double.NaN);
@@ -279,7 +280,7 @@ internal static class Program
         var all = new Dictionary<string, Func<Shell, SmallWindow>>
         {
             ["TrustedSites"] = s => new SitesWindow(s), ["FirewallOff"] = s => new TurnOffWindow(s, "Firewall for Theseus", "This only affects Theseus. Your regular firewall stays the way it is.", x => x with { Firewall = false }), ["PauseWindow"] = s => new PauseWindow(s),
-            ["Restore"] = s => new RestoreWindow(s, new Examples().Quarantine[0]), ["ReportProblem"] = s => new ReportWindow(s), ["PlayAnyway"] = s => new PlayWindow(s, "x", Examples.Wait), ["extra-PlayAnyway-old"] = s => new PlayWindow(s, "x", Examples.Wait with { HasOld = true, SecondsLeft = null }),
+            ["Restore"] = s => new RestoreWindow(s, new Examples().Quarantine[0]), ["ReportProblem"] = s => new ReportWindow(s), ["PlayAnyway"] = s => new PlayWindow(s, "x", Examples.Wait), ["extra-PlayAnyway-old"] = s => new PlayWindow(s, "x", Examples.Wait with { HasOld = true, SecondsLeft = null }), ["extra-PlayAnyway-closed"] = s => new PlayWindow(s, "x", Examples.Wait with { Mods = [], Closed = ["example-lamps-2.1.jar"], SecondsLeft = null }),
             ["extra-Recommended"] = s => new RecommendedWindow(s, (s.Settings with { Strictness = 2 }).WithRecommendedProtection()), ["extra-Color"] = s => new ColorWindow(s), ["extra-Key"] = s => new KeyWindow(s, "VirusTotal", true), ["extra-Key2"] = s => new KeyWindow(s, "CurseForge", true),
             ["extra-Legend"] = _ => new LegendWindow(), ["extra-Sure"] = s => new SureWindow("Delete Example Mod?", "This removes it from your PC for good. You can't undo this.", "Delete", "Keep in Quarantine", () => s.Browse("deleted")), ["extra-Text"] = _ => new TextWindow("MIT", "Permission is hereby granted\nfree of charge")
         };

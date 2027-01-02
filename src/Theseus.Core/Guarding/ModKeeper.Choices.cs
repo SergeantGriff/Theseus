@@ -295,12 +295,13 @@ public sealed partial class ModKeeper
     }
 
     /// <summary>Minecraft was already running when Theseus started.</summary>
-    public IReadOnlyList<string> AlreadyPlaying(string modsFolder, DateTime since)
+    /// <param name="also">Mods that aren't in the folder any more, but were when the game loaded it.</param>
+    public IReadOnlyList<string> AlreadyPlaying(string modsFolder, DateTime since, IReadOnlyList<string>? also = null)
     {
         lock (_gate)
         {
             Look(_settings(), modsFolder);
-            var loaded = LoadedIn(modsFolder);
+            List<string> loaded = [.. LoadedIn(modsFolder).Union((also ?? []).Where(Mods.ContainsKey))];
             foreach (string sha256 in loaded)
             {
                 Mods[sha256].Ran = since;
@@ -329,14 +330,16 @@ public sealed partial class ModKeeper
     {
         lock (_gate)
         {
-            _playAnyway.UnionWith(_cannotOpen.Concat(_unfinished).Where(f => IsIn(f, modsFolder)));
+            _memory.Data.PlayAnyway.AddRange(ClosedIn(modsFolder));
         }
 
         AboutToPlay(modsFolder, mod => mod.LetIn = true);
     }
 
     // Mods that are still being written, or that another program keeps closed.
-    private bool ComingInto(string modsFolder) => _unfinished.Concat(_cannotOpen).Any(f => IsIn(f, modsFolder) && !_playAnyway.Contains(f));
+    private List<string> ClosedIn(string modsFolder) => [.. _unfinished.Concat(_cannotOpen).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => IsIn(f, modsFolder) && !_memory.Data.PlayAnyway.Contains(f, StringComparer.OrdinalIgnoreCase))];
+
+    private bool ComingInto(string modsFolder) => ClosedIn(modsFolder).Count > 0;
 
     /// <summary>"Play without this mod": keeps the new mods held, and stops blocking Minecraft because of them.</summary>
     public void PlayWithout(string modsFolder) => AboutToPlay(modsFolder, mod => mod.PlayWithout = !mod.WasHereBefore);

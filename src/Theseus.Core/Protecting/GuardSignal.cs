@@ -66,6 +66,11 @@ public static class GuardSignal
                 return;
             }
 
+            var closed = new RawSecurityDescriptor("D:(A;;GA;;;SY)");
+            var rights = new byte[closed.BinaryLength];
+            closed.GetBinaryForm(rights, 0);
+            var held = GCHandle.Alloc(rights, GCHandleType.Pinned);
+            var security = new Security { Size = Marshal.SizeOf<Security>(), Rights = held.AddrOfPinnedObject() };
             IntPtr edge = CreateBoundaryDescriptorW("Theseus.Guard", 0);
             var who = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
             var sid = new byte[who.BinaryLength];
@@ -79,7 +84,7 @@ public static class GuardSignal
 
                 for (int i = 0; i < 5 && _place == IntPtr.Zero; i++)
                 {
-                    _place = CreatePrivateNamespaceW(IntPtr.Zero, edge, Place);
+                    _place = CreatePrivateNamespaceW(ref security, edge, Place);
                     _place = _place != IntPtr.Zero ? _place : OpenPrivateNamespaceW(edge, Place);
                 }
 
@@ -90,12 +95,21 @@ public static class GuardSignal
             }
             finally
             {
+                held.Free();
                 if (edge != IntPtr.Zero)
                 {
                     DeleteBoundaryDescriptor(edge);
                 }
             }
         }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Security
+    {
+        public int Size;
+        public IntPtr Rights;
+        public int Inherit;
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -109,7 +123,7 @@ public static class GuardSignal
     private static extern void DeleteBoundaryDescriptor(IntPtr edge);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreatePrivateNamespaceW(IntPtr rights, IntPtr edge, string place);
+    private static extern IntPtr CreatePrivateNamespaceW(ref Security rights, IntPtr edge, string place);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr OpenPrivateNamespaceW(IntPtr edge, string place);

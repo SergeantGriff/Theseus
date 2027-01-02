@@ -211,10 +211,11 @@ internal static class Cards
             case NoticeKind.MinecraftStopped:
             {
                 int left = news.Wait?.Mods.Count ?? n.Mods.Count;
+                int closed = left == 0 ? news.Wait?.Closed?.Count ?? 0 : 0; // another program is using them
                 return new Card("Minecraft was stopped", Look.Accent, false,
                 [
-                    Ui.Text(news.Wait is { FirstScan: true } ? $"Scanning your mods for the first time. {When.Many(left, "mod")} left." : $"Still scanning {When.Many(left, "mod")}.", Look.Title, line: 26), Ui.Progress(news.Wait?.Progress ?? 0.1, 12, "Scan progress"),
-                    Ui.Row(12, Ui.Grow(Ui.Text(news.Wait?.SecondsLeft is { } s ? When.About(s) + " left" : "Waiting for VirusTotal", Look.Quiet)), Ui.Button("Play anyway", () =>
+                    Ui.Text(closed > 0 ? $"{When.Many(closed, "new mod")} can't be opened yet." : news.Wait is { FirstScan: true } ? $"Scanning your mods for the first time. {When.Many(left, "mod")} left." : $"Still scanning {When.Many(left, "mod")}.", Look.Title, line: 26), Ui.Progress(news.Wait?.Progress ?? 0.1, 12, "Scan progress"),
+                    Ui.Row(12, Ui.Grow(Ui.Text(closed > 0 ? "Another program is using " + (closed == 1 ? "it" : "them") : news.Wait?.SecondsLeft is { } s ? When.About(s) + " left" : "Waiting for VirusTotal", Look.Quiet)), Ui.Button("Play anyway", () =>
                     {
                         if (news.Wait is { } wait)
                         {

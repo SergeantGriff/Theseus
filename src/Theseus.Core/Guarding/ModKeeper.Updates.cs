@@ -607,7 +607,10 @@ public sealed partial class ModKeeper
         var mine = Updates.Where(u => job.Mods.Exists(m => m.Old == u.Path && m.NewSha256 == u.NewSha256)).ToList();
         try
         {
-            _swapper.Finish(_settings().KeepOldVersions);
+            var settings = _settings();
+            job.Away = job.Mods.TrueForAll(m => ModFile.HasFolder(m.New)) ? null : job.Away ?? Now;
+            bool gone = job.Away is { } since && (Now - since > TimeSpan.FromDays(7) || !job.Mods.Exists(m => settings.ModsFolders.Any(f => IsIn(m.New, f))));
+            _swapper.Finish(settings.KeepOldVersions, gone);
         }
         catch (SwapStoppedException ex)
         {

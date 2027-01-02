@@ -69,6 +69,9 @@ public sealed class Memory
 
     public List<Notice> Notices { get; set; } = [];
 
+    /// <summary>New mods that can't be opened, and that the user plays with anyway. By full path.</summary>
+    public List<string> PlayAnyway { get; set; } = [];
+
     public DateTime? LastFullScan { get; set; }
 
     /// <summary>The scanning rules that the mods were last read with.</summary>
