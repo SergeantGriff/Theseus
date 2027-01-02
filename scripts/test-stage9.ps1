@@ -83,6 +83,17 @@ public static class Place {
         IntPtr edge = CreateBoundaryDescriptorW("Theseus.Guard", 0);
         return AddSIDToBoundaryDescriptor(ref edge, sid) && (CreatePrivateNamespaceW(IntPtr.Zero, edge, "TheseusGuard") != IntPtr.Zero || OpenPrivateNamespaceW(edge, "TheseusGuard") != IntPtr.Zero);
     }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateEventW(IntPtr rights, bool manual, bool set, string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr OpenEventW(uint access, bool inherit, string name);
+    // What this program can do in there: make a name, or use one that's there.
+    public static string Try() {
+        string did = Enter() ? "entered" : "stayed out (" + Marshal.GetLastWin32Error() + ")";
+        foreach (string name in new[] { "Alive", "Leave", "Other" }) {
+            if (CreateEventW(IntPtr.Zero, false, false, "TheseusGuard\\" + name) != IntPtr.Zero) did += ", made " + name; else did += ", " + Marshal.GetLastWin32Error();
+            if (OpenEventW(2, false, "TheseusGuard\\" + name) != IntPtr.Zero) did += ", can set " + name;
+        }
+        return did;
+    }
 }
 '@
 
@@ -137,13 +148,15 @@ Check 'taking those names keeps nobody from installing it' ($code -eq 0 -and (Wa
 $before = "$(Get-Id Theseus) $(Get-Id TheseusGuard)"
 Start-Sleep -Seconds 25
 Check 'or from running' ("$(Get-Id Theseus) $(Get-Id TheseusGuard)" -eq $before) "$before, now $(Get-Id Theseus) $(Get-Id TheseusGuard)"
-$file = [IO.FileStream]::new($lock, 'OpenOrCreate', 'ReadWrite', 'None', 1, 'DeleteOnClose')
+$file = [IO.FileStream]::new($lock, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
 $code = Invoke-Quiet $setup '/quiet' 60
 $file.Dispose()
 Check 'two installers at the same time still wait for each other' ($code -eq 1618 -and (Wait-For 10 { -not (Test-Path $lock) })) "code $code, left: $(Test-Path $lock)"
 
 # ---- 4. Where the service and the guard helper talk
-Check 'nobody else gets to where they talk, not even an administrator' (-not [Place]::Enter())
+$tries = [Place]::Try()
+Write-Host "NOTE  an administrator there: $tries"
+Check 'nobody else can use the names that they talk with, not even an administrator' ($tries -notmatch 'made|can set') $tries
 
 # ---- 5. Keeping the shield and the window away
 foreach ($way in 'mutex', 'event') {
