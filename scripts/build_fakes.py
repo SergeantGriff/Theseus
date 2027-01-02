@@ -154,6 +154,58 @@ def false_size(jar):
     return files + bytes(listed) + end_of(count, len(listed), len(files))
 
 
+# These two change the code itself. Java still runs it.
+def constants(code):
+    """Where each entry in the list at the start of the code begins and ends, and what it is."""
+    sizes = {3: 5, 4: 5, 5: 9, 6: 9, 7: 3, 8: 3, 9: 5, 10: 5, 11: 5, 12: 5, 15: 4, 16: 3, 17: 5, 18: 5, 19: 3, 20: 3}
+    count, at, entries, i = struct.unpack_from(">H", code, 8)[0], 10, {}, 1
+    while i < count:
+        kind = code[at]
+        size = 3 + struct.unpack_from(">H", code, at + 1)[0] if kind == 1 else sizes[kind]
+        entries[i] = (at, at + size, kind)
+        at, i = at + size, i + (2 if kind in (5, 6) else 1)
+    return count, entries, at
+
+
+def long_letters(code):
+    """Java code from before 2004 may use two bytes for a letter that fits in one. Others can't read those."""
+    count, entries, end = constants(code)
+    texts = {struct.unpack_from(">H", code, at + 1)[0] for at, _, kind in entries.values() if kind == 8}
+    made = bytearray(code[:4] + struct.pack(">HHH", 0, 47, count))
+    for i, (at, to, kind) in entries.items():
+        if kind == 1 and i in texts:
+            text = b"".join(bytes([0xC0 | c >> 6, 0x80 | c & 63]) for c in code[at + 3 : to])
+            made += b"\1" + struct.pack(">H", len(text)) + text
+        else:
+            made += code[at:to]
+    return bytes(made + code[end:])
+
+
+def very_big(code, size=2_100_000):
+    """An extra part at the end that nobody knows. Java skips it, and the mod checker stops before it has seen everything."""
+    count, _, end = constants(code)
+    name = b"\1" + struct.pack(">H", 4) + b"Junk"
+    code = code[:8] + struct.pack(">H", count + 1) + code[10:end] + name + code[end:]
+
+    def after(at):
+        for _ in range(struct.unpack_from(">H", code, at)[0]):
+            at += 6 + struct.unpack_from(">I", code, at + 4)[0]
+        return at + 2
+
+    at = end + len(name) + 6
+    at += 2 + 2 * struct.unpack_from(">H", code, at)[0]
+    for _ in range(2):  # its fields, and its methods
+        count_here, at = struct.unpack_from(">H", code, at)[0], at + 2
+        for _ in range(count_here):
+            at = after(at + 6)
+    return code[:at] + struct.pack(">H", struct.unpack_from(">H", code, at)[0] + 1) + code[at + 2 :] + struct.pack(">HI", count, size) + bytes(size)
+
+
+def changed(name, change):
+    path, code = one(name)
+    return mod(name, more={path: change(code)})
+
+
 downloader, thief = mod("Downloader", "preLaunch"), mod("BrowserThief")
 gson_path, gson_code = one("FakeGson")
 fake_gson = pack({"fabric.mod.json": json.dumps({"schemaVersion": 1, "id": "com_google_code_gson_gson", "version": "2.11.0", "name": "gson"}), gson_path: gson_code})
@@ -186,6 +238,9 @@ fakes = {
     "something-in-front.jar": (in_front(mod("TokenThief")), "Quarantine"),
     "mod-hidden-in-a-picture.jar": (mod("Clean", more={"META-INF/jars/lib.jar": in_front(thief)}), "Hold"),
     "mod-hidden-after-a-text.jar": (mod("Clean", more={"assets/fake/lib.json": in_front(thief, b'{"a": 1}')}), "Hold"),
+    "letters-written-long.jar": (changed("KnownMalware", long_letters), "Quarantine"),
+    "nothing-found-but-letters-written-long.jar": (changed("Clean", long_letters), "Hold"),
+    "code-far-too-big.jar": (changed("TokenThief", very_big), "Hold"),
     "unpacks-to-far-too-much.jar": (mod("Clean", more={"data/huge.json": b"\0" * (300 << 20)}), "Hold"),
 }
 expected = {}

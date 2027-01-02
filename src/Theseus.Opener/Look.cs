@@ -14,6 +14,9 @@ internal static class Look
     private static readonly HashSet<string> Scripts = new(StringComparer.OrdinalIgnoreCase) { ".js", ".py", ".lua", ".sh", ".bat", ".cmd", ".ps1", ".vbs" };
     private static readonly HashSet<string> Documents = new(StringComparer.OrdinalIgnoreCase) { ".txt", ".md", ".html" };
 
+    /// <summary>The mod checker only looks at the first 2 million bytes of a piece of code.</summary>
+    private const int CheckerReads = 2_000_000;
+
     public static Report At(Stream file, string name, Limits? limits = null)
     {
         var findings = new Findings();
@@ -21,7 +24,7 @@ internal static class Look
         var mods = new List<ModId>();
         var gives = new HashSet<string>(StringComparer.Ordinal);
         var portrait = new Portrait();
-        string? pack = null;
+        string? pack = null, problem = null;
         Jar? top = null;
 
         var walker = new JarWalker(limits ?? new Limits(), jar =>
@@ -34,8 +37,18 @@ internal static class Look
             {
                 var code = ClassFile.Read(piece.Data);
                 library.Look(piece, code);
+                if (piece.Data.Length > CheckerReads)
+                {
+                    problem ??= "a piece of its code is far bigger than in a real mod"; // the mod checker would skip part of it without saying so
+                }
+
                 if (code is not null)
                 {
+                    if (code.WrittenOddly)
+                    {
+                        problem ??= "its code is written in a way that hides what it says";
+                    }
+
                     Markers.Check(code, piece.Where, findings);
                     TheftRules.Check(code, piece.Where, findings);
                     portrait.Look(piece, code);
@@ -78,6 +91,6 @@ internal static class Look
         walker.Walk(file, name);
         library.Finish(findings);
         string kind = pack is not null ? "modpack" : top is not null && ModIds.Files.Any(top.Entries.Contains) ? "mod" : "other";
-        return new Report(kind, mods, [.. gives.Take(300)], [.. mods.SelectMany(m => m.Needs).Distinct().Where(n => !gives.Contains(n)).Take(100)], pack ?? "", findings.All, walker.Problem, portrait);
+        return new Report(kind, mods, [.. gives.Take(300)], [.. mods.SelectMany(m => m.Needs).Distinct().Where(n => !gives.Contains(n)).Take(100)], pack ?? "", findings.All, walker.Problem ?? problem, portrait);
     }
 }

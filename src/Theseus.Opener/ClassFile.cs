@@ -16,6 +16,9 @@ internal sealed class ClassFile
     /// <summary>The same with what goes in and comes out, such as java/lang/Runtime.exec(Ljava/lang/String;)Ljava/lang/Process;</summary>
     public required IReadOnlyList<string> Uses { get; init; }
 
+    /// <summary>True when a text is written with more bytes than it needs. Old Java code may, so Java reads it, but other readers see something else.</summary>
+    public bool WrittenOddly { get; init; }
+
     public static bool LooksLikeOne(ReadOnlySpan<byte> start) => start.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(start) == 0xCAFEBABE;
 
     /// <summary>Null when it isn't valid. Java refuses those too, so they can't run.</summary>
@@ -38,6 +41,7 @@ internal sealed class ClassFile
         var a = new int[count];
         var b = new int[count];
         var text = new string?[count];
+        bool oddly = false;
         for (int i = 1; i < count; i++)
         {
             kind[i] = data[at];
@@ -46,6 +50,7 @@ internal sealed class ClassFile
                 case 1: // text
                     int length = U2(data, at + 1);
                     text[i] = Letters(data.Slice(at + 3, length));
+                    oddly |= IsOdd(data.Slice(at + 3, length));
                     at += 3 + length;
                     break;
                 case 3 or 4 or 9 or 10 or 11 or 12 or 17 or 18:
@@ -94,13 +99,13 @@ internal sealed class ClassFile
             }
         }
 
-        return new ClassFile { Name = Class(U2(data, at + 2)), Texts = [.. texts], UsedClasses = [.. classes], Calls = [.. calls], Uses = [.. uses] };
+        return new ClassFile { Name = Class(U2(data, at + 2)), Texts = [.. texts], UsedClasses = [.. classes], Calls = [.. calls], Uses = [.. uses], WrittenOddly = oddly };
     }
 
     // Java writes two kinds of letters in its own way: an empty one, and ones like emoji as two halves.
     private static string Letters(ReadOnlySpan<byte> data)
     {
-        if (data.IndexOfAny((byte)0xC0, (byte)0xED) < 0)
+        if (data.IndexOfAny((byte)0xC0, (byte)0xED) < 0 && !IsOdd(data))
         {
             return Encoding.UTF8.GetString(data);
         }
@@ -119,6 +124,20 @@ internal sealed class ClassFile
         }
 
         return letters.ToString();
+    }
+
+    // Two bytes for a letter that fits in one, or three for one that fits in two. Only the empty letter is always written like that.
+    private static bool IsOdd(ReadOnlySpan<byte> data)
+    {
+        for (int i = 0; i + 1 < data.Length; i += data[i] < 0x80 ? 1 : data[i] < 0xE0 ? 2 : 3)
+        {
+            if ((data[i] is 0xC0 or 0xC1 && (data[i], data[i + 1]) != (0xC0, 0x80)) || (data[i] == 0xE0 && data[i + 1] < 0xA0))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static int U2(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
