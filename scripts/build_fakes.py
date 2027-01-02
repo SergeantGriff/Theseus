@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -70,6 +71,73 @@ def mod(name, kind="main", more=None, with_id=True):
     return pack({**({"fabric.mod.json": json.dumps(about)} if with_id else {}), path: code, **(more or {})})
 
 
+# A .jar can hold two lists of files: one for a scanner, which goes to the place that's written at the end, and one for Java,
+# which counts back from the end. These show a harmless mod to the one and a bad mod to the other.
+def split(jar):
+    end = jar.rfind(b"PK\5\6")
+    count, size, start = struct.unpack_from("<HII", jar, end + 10)
+    return jar[:start], jar[start : start + size], count
+
+
+def moved(listed, by):
+    listed, at = bytearray(listed), 0
+    while at < len(listed):
+        name, extra, comment = struct.unpack_from("<HHH", listed, at + 28)
+        struct.pack_into("<I", listed, at + 42, struct.unpack_from("<I", listed, at + 42)[0] + by)
+        at += 46 + name + extra + comment
+    return bytes(listed)
+
+
+def end_of(count, size, start, comment=b""):
+    return struct.pack("<4sHHHHIIH", b"PK\5\6", 0, 0, count, count, size, start, len(comment)) + comment
+
+
+def two_ends(good, bad):
+    """The second end is hidden in the comment of the first one."""
+    (good_files, good_list, good_count), (bad_files, bad_list, bad_count) = split(good), split(bad)
+    files, shown = bad_files + good_files, moved(good_list, len(bad_files)) + bytes(8)
+    return files + shown + bad_list + end_of(bad_count, len(bad_list), len(files) + len(shown), end_of(good_count, len(shown) - 8, len(files)) + b"\0")
+
+
+def one_end(good, bad):
+    """The end gives the place of the one list and the size of the other."""
+    (good_files, good_list, good_count), (bad_files, bad_list, _) = split(good), split(bad)
+    front = good_files + bytes(len(bad_files))
+    bad_at = len(front) + len(good_list) + 8
+    bad_list_at = bad_at + len(bad_files)
+    return front + good_list + bytes(8) + bad_files + moved(bad_list, bad_at - (bad_list_at - len(front))) + end_of(good_count, len(bad_list), len(front))
+
+
+def second_end(good, bad):
+    """Everything fits for the normal end. Only Java also follows a note in front of it, to a second end for very big files."""
+    (good_files, good_list, good_count), (bad_files, bad_list, bad_count) = split(good), split(bad)
+    assert good_count == bad_count
+    size = max(len(good_list), len(bad_list)) + 20
+
+    def padded(listed, more=b""):
+        last, comment = listed.rfind(b"PK\1\2"), bytes(size - len(listed) - len(more)) + more
+        return listed[: last + 32] + struct.pack("<H", len(comment)) + listed[last + 34 :] + comment
+
+    good_files += bytes(len(bad_files))
+    good_at = len(good_files)
+    bad_at = good_at + size + 22
+    bad_list_at = bad_at + len(bad_files)
+    big = struct.pack("<IQHHIIQQQQ", 0x06064B50, 44, 45, 45, 0, 0, good_count, good_count, size, good_at)
+    note = struct.pack("<IIQI", 0x07064B50, 0, bad_list_at + size, 1)
+    return good_files + padded(good_list, note) + end_of(good_count, size, good_at, bad_files + padded(moved(bad_list, bad_at - (bad_list_at - good_at))) + big)
+
+
+def false_size(jar):
+    """Every file says that it's empty."""
+    files, listed, count = split(jar)
+    listed, at = bytearray(listed), 0
+    while at < len(listed):
+        name, extra, comment = struct.unpack_from("<HHH", listed, at + 28)
+        struct.pack_into("<I", listed, at + 24, 0)
+        at += 46 + name + extra + comment
+    return files + bytes(listed) + end_of(count, len(listed), len(files))
+
+
 downloader, thief = mod("Downloader", "preLaunch"), mod("BrowserThief")
 gson_path, gson_code = one("FakeGson")
 fake_gson = pack({"fabric.mod.json": json.dumps({"schemaVersion": 1, "id": "com_google_code_gson_gson", "version": "2.11.0", "name": "gson"}), gson_path: gson_code})
@@ -87,12 +155,17 @@ fakes = {
     "bad-mod-packed-inside.jar": (mod("Clean", more={"META-INF/jars/lib.jar": downloader}), "Quarantine"),
     "bad-mod-hidden-as-a-sound.jar": (mod("Clean", more={"assets/fake/sounds/ambient.dat": thief}), "Quarantine"),
     "bad-mod-two-levels-down.jar": (mod("Clean", more={"META-INF/jars/lib.jar": mod("Clean", more={"META-INF/jars/lib.jar": thief})}), "Quarantine"),
+    "says-its-files-are-empty.jar": (false_size(mod("KnownMalware")), "Quarantine"),
     "no-mod-id.jar": (mod("Downloader", with_id=False), "Quarantine"),
     "bad-mod-in-a-modpack.mrpack": (pack({"modrinth.index.json": json.dumps({"formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "Fake Pack", "files": [], "dependencies": {}}), "overrides/mods/x.jar": downloader}), "Quarantine"),
     "bad-mod-in-a-curseforge-pack.zip": (pack({"manifest.json": json.dumps({"manifestType": "minecraftModpack", "name": "Fake Pack", "version": "1", "files": []}), "overrides/mods/x.jar": thief}), "Quarantine"),
     "fake-library.jar": (mod("UsesGson", more={"META-INF/jars/lib.jar": fake_gson}), "Suspicious"),
     "damaged-download.jar": (downloader[: len(downloader) // 2], "Hold"),
     "not-a-mod.jar": (b"This is only text. " * 50, "Hold"),
+    "two-lists-two-ends.jar": (two_ends(mod("Clean"), downloader), "Hold"),
+    "two-lists-one-end.jar": (one_end(mod("Clean"), mod("KnownMalware")), "Hold"),
+    "two-lists-second-end.jar": (second_end(mod("Clean"), downloader), "Hold"),
+    "two-lists-packed-inside.jar": (mod("Clean", more={"META-INF/jars/lib.jar": two_ends(mod("Clean"), thief)}), "Hold"),
     "unpacks-to-far-too-much.jar": (mod("Clean", more={"data/huge.json": b"\0" * (300 << 20)}), "Hold"),
 }
 expected = {}

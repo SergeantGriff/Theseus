@@ -13,13 +13,13 @@ public static class ServiceControl
     /// Only Windows itself can stop, change or delete the service. Administrators can look at it and start it, and users can
     /// look at it.
     /// </summary>
-    public const string Locked = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLOCRRC;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    public const string Locked = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLORC;;;BA)(A;;CCLCSWLORC;;;IU)(A;;CCLCSWLORC;;;SU)";
 
     /// <summary>The same, and the user can start it too, for when Theseus doesn't start with Windows.</summary>
-    public const string LockedButStartable = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLOCRRC;;;BA)(A;;CCLCSWRPLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    public const string LockedButStartable = "D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPLORC;;;BA)(A;;CCLCSWRPLORC;;;IU)(A;;CCLCSWLORC;;;SU)";
 
-    /// <summary>What a normal Windows service allows.</summary>
-    public const string Open = "D:(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+    /// <summary>What a normal Windows service allows, except that users can't give it orders of its own (CR).</summary>
+    public const string Open = "D:(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLORC;;;IU)(A;;CCLCSWLORC;;;SU)";
 
     private const uint ReadRights = 0x20000, WriteRights = 0x40000, Rights = 0x4;
 
@@ -33,6 +33,15 @@ public static class ServiceControl
     /// <summary>Starts it. True when it's starting or running.</summary>
     public static bool Start(string name) => With(name, 0x10, service =>
         StartServiceW(service, 0, IntPtr.Zero) || Marshal.GetLastPInvokeError() == 1056);
+
+    /// <summary>
+    /// Gives it an order of Theseus's own: the service is still moving, or the guard should make room for an update. Windows
+    /// only passes it on from programs with the right to, so unlike a shared name, no other program can take its place.
+    /// </summary>
+    public static bool Tell(string name, uint order) => With(name, 0x100, service => ControlService(service, order, new int[7]));
+
+    /// <summary>Orders for the guard helper.</summary>
+    public const uint StillMoving = 200, MakeRoom = 201;
 
     /// <summary>Windows starts it by itself.</summary>
     public static bool StartsWithWindows(string name)
@@ -149,6 +158,9 @@ public static class ServiceControl
     [DllImport("advapi32.dll", SetLastError = true)]
     private static extern bool QueryServiceStatusEx(IntPtr service, int kind, [Out] int[] status, int size, out int needed);
 
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool ControlService(IntPtr service, uint order, [Out] int[] status);
+
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool StartServiceW(IntPtr service, int count, IntPtr words);
 
@@ -244,6 +256,11 @@ public abstract class WindowsService(string name)
     {
     }
 
+    /// <summary>Another part of Theseus gave it an order.</summary>
+    protected virtual void OnOrder(uint order)
+    {
+    }
+
     /// <summary>Ends the service from the inside. With a code other than 0, Windows starts it again later.</summary>
     protected void End(uint exitCode = 0)
     {
@@ -312,6 +329,9 @@ public abstract class WindowsService(string name)
                     return 0;
                 case session:
                     OnSession();
+                    return 0;
+                case >= 128 and <= 255:
+                    OnOrder(what);
                     return 0;
                 default:
                     return 120;

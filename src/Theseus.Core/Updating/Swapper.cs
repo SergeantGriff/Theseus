@@ -43,6 +43,12 @@ public sealed class Swapper(SealedTable<UpdateList> table, string oldFolder, Act
             StopPoint.Pass("u-prepared");
         }
 
+        // A folder that isn't there, maybe on a USB drive, says nothing about the files in it. Nothing gets decided until it's back.
+        if (job.Mods.Exists(m => !ModFile.HasFolder(m.New)))
+        {
+            throw new IOException("the mods folder isn't there right now");
+        }
+
         if (job.Step == SwapStep.Swapping)
         {
             try

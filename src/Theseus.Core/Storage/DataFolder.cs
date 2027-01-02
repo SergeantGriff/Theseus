@@ -51,6 +51,9 @@ public static class DataFolder
         return problem;
     }
 
+    /// <summary>It's the real one: a folder that only Windows or an administrator can have made, and not a link to another place.</summary>
+    public static bool IsReady(string path) => new DirectoryInfo(path) is { Exists: true, LinkTarget: null } info && IsOurs(info);
+
     private static DirectorySecurity Rights()
     {
         var rights = new DirectorySecurity();

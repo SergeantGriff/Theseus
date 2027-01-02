@@ -235,6 +235,12 @@ Tested on both Windows computers, with the same results on both: 737 of 737 chec
 
 **Who did what:** Claude wrote everything in this stage. Grok 4.7 looked for bugs in the installer's window and reported four, and Qwen4 reviewed the self-update and found one. All were small, and Claude fixed them. Two earlier, bigger review jobs ran out of time, so Claude reviewed stage 7 itself.
 
+**Added afterwards (version 0.8.1):** the setting "Update Theseus", which the owner asked for on January 1, 2027. "Ask me first" is the default. With "Automatic", Theseus installs its own new version while Minecraft is closed and no scan is running, and says so afterwards. Tested on both Windows computers with a pretend GitHub and a pretend Minecraft: 746 of 746 checks, and 4,185 of 4,185 in the window. Everything else above passed again. [The test run](https://github.com/SergeantGriff/Theseus/actions/runs/53233009610)
+
+- By default nothing installs by itself. "Automatic" waits while Minecraft is open, installs once it's closed, and only once.
+- When the new version doesn't start, the old one comes back, the user hears it, and that version isn't tried again by itself.
+- In this test the installer itself was replaced by a stand-in. What the real one does was tested separately, above.
+
 **For the next stage:**
 
 - `scripts/test-stage8.ps1` builds its own newer and broken versions of the installer.

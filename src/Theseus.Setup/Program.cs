@@ -3,10 +3,11 @@
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Threading;
 using System.Windows;
 using Theseus.Setup.Engine;
 using Theseus.Setup.Pages;
@@ -64,26 +65,31 @@ internal static class Program
             return stopping ? Ok : Failed;
         }
 
-        using var one = new Mutex(false, @"Global\TheseusSetup");
-        try
+        using var one = OnlyOne(out bool another);
+        return another ? Say(quiet, "Theseus Setup is already open.", Information, AlreadyRunning) : Run(quiet, uninstall, args, logPath);
+    }
+
+    // A file that only administrators can hold open. Any program could take a shared name, and then Theseus couldn't be updated
+    // or removed any more. It's gone again when this program ends, also when it crashes.
+    private static FileStream? OnlyOne(out bool another)
+    {
+        another = false;
+        var rights = new FileSecurity();
+        rights.SetAccessRuleProtection(true, false);
+        foreach (var who in new[] { WellKnownSidType.BuiltinAdministratorsSid, WellKnownSidType.LocalSystemSid })
         {
-            if (!one.WaitOne(0))
-            {
-                return Say(quiet, "Theseus Setup is already open.", Information, AlreadyRunning);
-            }
-        }
-        catch (AbandonedMutexException)
-        {
-            // The last one crashed. This one has its place now.
+            rights.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(who, null), FileSystemRights.FullControl, AccessControlType.Allow));
         }
 
         try
         {
-            return Run(quiet, uninstall, args, logPath);
+            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Theseus Setup.lock");
+            return new FileStream(file, FileMode.OpenOrCreate, FileSystemRights.FullControl, FileShare.None, 1, FileOptions.DeleteOnClose, rights);
         }
-        finally
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            one.ReleaseMutex();
+            another = ex.HResult == unchecked((int)0x80070020); // somebody has it open
+            return null;
         }
     }
 

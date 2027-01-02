@@ -124,6 +124,22 @@ internal static class WindowsServiceTests
         NativeLibrary.Free(loaded);
         Checks.That("code that another program added is found, by name", string.Equals(found, hook, StringComparison.OrdinalIgnoreCase), found ?? "nothing");
         Checks.That("and it's gone when that code is gone", Programs.ForeignCode(Environment.ProcessId, own) is null);
+
+        // Every user can put files in this folder of Windows.
+        string hidden = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp", "hook-" + Guid.NewGuid().ToString("N")[..8] + ".dll");
+        File.Copy(Path.Combine(system, "version.dll"), hidden);
+        using (var me = System.Security.Principal.WindowsIdentity.GetCurrent())
+        {
+            var owner = new System.Security.AccessControl.FileSecurity();
+            owner.SetOwner(me.User!);
+            new FileInfo(hidden).SetAccessControl(owner);
+        }
+
+        loaded = NativeLibrary.Load(hidden);
+        found = Programs.ForeignCode(Environment.ProcessId, own);
+        NativeLibrary.Free(loaded);
+        File.Delete(hidden);
+        Checks.That("also when it hides in a folder of Windows that anyone can write in", string.Equals(found, hidden, StringComparison.OrdinalIgnoreCase), found ?? "nothing");
         Checks.That("Windows' own files can only be changed by administrators, and these test files by anyone", Programs.OnlyAdministratorsCanChange(Path.Combine(system, "kernel32.dll")) && !Programs.OnlyAdministratorsCanChange(hook));
     }
 
@@ -230,6 +246,30 @@ internal static class WindowsServiceTests
             var waiting = impostor.WaitForConnectionAsync();
             using var real = new PipeServer(rules with { Own = @"C:\Program Files\Theseus\Theseus.Service.exe" });
             Checks.That("another program that takes the channel's name first is reported", await Until(() => attacks.Count > 0, 15) && attacks[0].Contains("passes for the Theseus service"), string.Join(", ", attacks));
+        }
+
+        // Another user of this PC.
+        List<string> log = [];
+        using (var server = new PipeServer(rules with { Owner = () => "S-1-5-21-1-2-3-1001", Log = log.Add }))
+        {
+            using var window = new PipeClient(Me, name);
+            string told = "";
+            window.Heard += (what, _) => told = what;
+            window.Start();
+            Checks.That("the window of another Windows user is told so, and isn't listened to", await Until(() => told == Commands.OtherUser, 10) && server.Connected == 0, told);
+            await Task.Delay(4000);
+            Checks.That("trying again and again fills no log", log.Count == 1, string.Join(" | ", log));
+            elevated = true;
+            Checks.That("an administrator can still help, such as the installer", await Until(() => server.Connected == 1, 10));
+            elevated = false;
+        }
+
+        using (var me = System.Security.Principal.WindowsIdentity.GetCurrent())
+        using (new PipeServer(rules with { Owner = () => me.User!.Value }))
+        {
+            using var window = new PipeClient(Me, name);
+            window.Start();
+            Checks.That("the user who Theseus works for is listened to", await Until(() => window.Connected, 10) && await window.Ask<string>(Commands.Status) == Commands.Status);
         }
 
         using (var other = new PipeServer(rules))

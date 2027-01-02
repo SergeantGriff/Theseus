@@ -54,6 +54,12 @@ public sealed partial class ModKeeper : IDisposable
     private readonly HashSet<string> _missing = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _unfinished = new(StringComparer.OrdinalIgnoreCase);
     private bool _lookNow = true, _looked, _changed, _disposed, _recovered;
+
+    // Files may have come in, and Minecraft may have run with them, while Theseus was off or paused.
+    private bool _wasAway = true;
+
+    // New mods that another program keeps to itself, so nobody can say what's in them. And the ones that the user plays with anyway.
+    private readonly HashSet<string> _cannotOpen = new(StringComparer.OrdinalIgnoreCase), _playAnyway = new(StringComparer.OrdinalIgnoreCase);
     private DateTime _lastLook;
 
     public ModKeeper(string dataFolder, MasterKey key, IModReader reader, VirusTotal virusTotal, ModRecords records, Func<GuardSettings> settings,
@@ -243,6 +249,7 @@ public sealed partial class ModKeeper : IDisposable
         {
             lock (_gate)
             {
+                _wasAway |= field && !value;
                 field = value;
                 _lookNow = true;
             }
@@ -388,6 +395,20 @@ public sealed partial class ModKeeper : IDisposable
         }
 
         _looked = true;
+        if (onlyFolder is null)
+        {
+            _wasAway &= _unfinished.Count > 0;
+
+            // The user took a folder off the list, so nothing in it is Theseus's business any more.
+            foreach (string outside in Files.Keys.Where(f => !settings.ModsFolders.Concat(settings.DownloadFolders).Any(x => IsIn(f, x))).ToList())
+            {
+                Files.Remove(outside);
+                _changed = true;
+            }
+
+            _cannotOpen.RemoveWhere(f => !ModFile.Exists(f) && ModFile.HasFolder(f));
+        }
+
         foreach (string gone in _settling.Keys.Where(f => !_unfinished.Contains(f)).ToList())
         {
             _settling.Remove(gone);
@@ -452,6 +473,8 @@ public sealed partial class ModKeeper : IDisposable
 
             string sha256 = !inMods && file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) && !NamesAPack(path) ? "" : ModFile.Sha256Of(path);
             _later.Remove(path);
+            _cannotOpen.Remove(path);
+            _playAnyway.Remove(path);
             if (known && before!.Sha256 == sha256)
             {
                 return;
@@ -476,7 +499,8 @@ public sealed partial class ModKeeper : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // It's still being written, or something else has it. It's tried again, less often each time.
-            if (!Files.TryGetValue(path, out var seen) || seen.Size != file.Length || seen.Changed != file.LastWriteTimeUtc.Ticks)
+            bool isNew = !Files.TryGetValue(path, out var seen) || seen.Size != file.Length || seen.Changed != file.LastWriteTimeUtc.Ticks;
+            if (isNew)
             {
                 Files.Remove(path);
                 _changed = true;
@@ -486,6 +510,11 @@ public sealed partial class ModKeeper : IDisposable
             if (Later(path) is { } wait && wait > TimeSpan.FromSeconds(10))
             {
                 _unfinished.Remove(path);
+                if (isNew && inMods && ex is not NobodyLoggedInException)
+                {
+                    _cannotOpen.Add(path); // Java might still be able to open it, so Minecraft doesn't start with it unasked
+                }
+
                 _log($"can't read {file.Name} yet: {ex.Message}");
             }
         }
@@ -493,7 +522,7 @@ public sealed partial class ModKeeper : IDisposable
 
     private bool Settled(string path, long size, long changed)
     {
-        if (_later.TryGetValue(path, out var later) && Now < later.Until)
+        if (MustWait(path))
         {
             return false;
         }
@@ -502,7 +531,7 @@ public sealed partial class ModKeeper : IDisposable
         {
             _settling[path] = (size, changed, Now);
         }
-        else if (Now - was.Since >= SettleTime)
+        else if ((Now - was.Since).Duration() >= SettleTime)
         {
             _settling.Remove(path);
             return true;
@@ -533,7 +562,7 @@ public sealed partial class ModKeeper : IDisposable
         if (inMods)
         {
             mod.IsMod = true;
-            if (mod.Ran is null && (first || !_looked))
+            if (mod.Ran is null && (first || _wasAway))
             {
                 mod.Ran = PlayedSince(file);
             }
@@ -583,7 +612,8 @@ public sealed partial class ModKeeper : IDisposable
         return wait;
     }
 
-    private bool MustWait(string path) => _later.TryGetValue(path, out var later) && Now < later.Until;
+    // If the PC's clock was set back, a wait that looks far too long is over.
+    private bool MustWait(string path) => _later.TryGetValue(path, out var later) && Now < later.Until && later.Until - Now <= LongestRetry;
 
     /// <summary>Every copy of every mod that's here, held ones first.</summary>
     private List<Place> Places(GuardSettings settings)

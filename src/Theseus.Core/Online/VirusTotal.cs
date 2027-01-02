@@ -74,10 +74,11 @@ public sealed class VirusTotal(Web web, SealedTable<VirusTotalUse> use, Func<str
         var answer = await web.Ask(new Uri("https://www.virustotal.com/api/v3/files/" + record.Sha256), ("x-apikey", key()), null, stop).ConfigureAwait(false);
         switch (answer.Code)
         {
-            case 200 when Count(answer.Body) is { } count:
+            case 200 when Count(answer.Body) is { All: > 0 } count:
                 (record.EnginesFlagged, record.Engines) = count;
                 record.VirusTotal = Answer.Known;
                 break;
+            case 200 when Count(answer.Body) is not null: // it knows the name of the file, but no engine has looked at it
             case 404:
                 record.VirusTotal = Answer.NeverSeen;
                 record.EnginesFlagged = record.Engines = 0;

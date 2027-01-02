@@ -101,6 +101,7 @@ try
     SettingNamesTests.Run();
     BackupTests.Run(holding);
     GameTests.Run(holding);
+    await ReviewTests.Run(holding);
     await RealTimeTests.Run(holding);
     await ServiceTests.Run(holding);
     if (OperatingSystem.IsWindows())

@@ -88,6 +88,21 @@ public static class Programs
         }
     }
 
+    /// <summary>The Windows number (SID) of the user that a program runs for, or "".</summary>
+    public static string UserOf(SafeProcessHandle program)
+    {
+        if (!OpenProcessToken(program, 0x8, out var token))
+        {
+            return "";
+        }
+
+        using (token)
+        using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+        {
+            return identity.User?.Value ?? "";
+        }
+    }
+
     /// <summary>
     /// The first piece of code in a program that a normal program could have put there, or null when there's none. A virus with
     /// the user's own rights might add its code to the window of Theseus, to give orders in its place.
@@ -110,7 +125,7 @@ public static class Programs
             if (part.Kind == 0x1000000 && K32GetMappedFileNameW(program, part.Start, name, name.Capacity) > 0 && seen.Add(name.ToString()))
             {
                 string path = NormalPath(name.ToString());
-                if (!IsIn(path, ownFolder) && !SafePlaces.Any(p => IsIn(path, p)) && !OnlyAdministratorsCanChange(path))
+                if (!IsIn(path, ownFolder) && !SafePlaces.Any(p => IsIn(path, p)) && !(IsIn(path, WindowsFolder) && CameWithWindows(path)) && !OnlyAdministratorsCanChange(path))
                 {
                     return path;
                 }
@@ -120,13 +135,28 @@ public static class Programs
         return seen.Count == 0 ? "something that can't be checked" : null;
     }
 
+    private static readonly string WindowsFolder = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+
     private static readonly string[] SafePlaces =
     [
-        Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)
     ];
 
     private static bool IsIn(string path, string folder) => folder.Length > 0 && path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
+    // Everyone can put files in some folders of Windows, such as Temp. Those belong to whoever put them there.
+    private static bool CameWithWindows(string path)
+    {
+        try
+        {
+            return IsTrusted((SecurityIdentifier)new FileInfo(path).GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier))!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     // An antivirus program may keep its own code somewhere else, but never where any program could change it.
     internal static bool OnlyAdministratorsCanChange(string path)

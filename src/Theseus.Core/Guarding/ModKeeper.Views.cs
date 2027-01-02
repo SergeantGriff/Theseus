@@ -45,14 +45,14 @@ public sealed partial class ModKeeper
         }
     }
 
-    /// <summary>VirusTotal or Modrinth didn't answer the last time.</summary>
-    public (bool VirusTotal, bool Modrinth, bool BadKey) Troubles
+    /// <summary>VirusTotal or Modrinth didn't answer the last time, or the Theseus scanner couldn't start.</summary>
+    public (bool VirusTotal, bool Modrinth, bool BadKey, bool Scanner) Troubles
     {
         get
         {
             lock (_gate)
             {
-                return (_askVirusTotal.DownSince is not null, _askModrinth.DownSince is not null, _askVirusTotal.Trouble == Answer.BadKey);
+                return (_askVirusTotal.DownSince is not null, _askModrinth.DownSince is not null, _askVirusTotal.Trouble == Answer.BadKey, _read.DownSince is not null);
             }
         }
     }

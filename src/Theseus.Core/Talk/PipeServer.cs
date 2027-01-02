@@ -54,6 +54,9 @@ public sealed record PipeRules
     /// <summary>The only programs that are listened to, by full path.</summary>
     public required IReadOnlyList<string> Trusted { get; init; }
 
+    /// <summary>The Windows number (SID) of the only user who is listened to. Others need administrator rights. Empty is everyone.</summary>
+    public Func<string> Owner { get; init; } = () => "";
+
     /// <summary>The path of the service's own program. Another one that answers in its place is an impostor.</summary>
     public required string Own { get; init; }
 
@@ -90,6 +93,8 @@ public sealed class PipeServer : IDisposable
     private readonly ConcurrentDictionary<Caller, byte> _callers = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _waiting;
+    private string _refused = "";
+    private DateTime _refusedAt;
 
     public PipeServer(PipeRules rules)
     {
@@ -191,12 +196,41 @@ public sealed class PipeServer : IDisposable
         string? path = program.IsInvalid ? null : Programs.PathOf(program);
         if (path is null || !_rules.Trusted.Contains(path, StringComparer.OrdinalIgnoreCase) || !IsItself(id))
         {
-            _rules.Log($"refused {path ?? "a program that can't be checked"} on the channel");
+            Refused($"refused {path ?? "a program that can't be checked"} on the channel");
+            program.Dispose();
+            return null;
+        }
+
+        // Another user of this PC has the same window, but the mods and the choices aren't theirs.
+        if (_rules.Owner() is { Length: > 0 } owner && Programs.UserOf(program) != owner && !_rules.IsElevated(program))
+        {
+            Refused("refused the window of another user of this PC");
+            try
+            {
+                using var limit = new CancellationTokenSource(2000);
+                Message.Write(pipe, new Message { T = "evt", Cmd = Commands.OtherUser }, limit.Token).GetAwaiter().GetResult();
+                pipe.WaitForPipeDrain();
+            }
+            catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
+            {
+                // It's gone already.
+            }
+
             program.Dispose();
             return null;
         }
 
         return new Caller(pipe, program, id, path) { IsElevated = _rules.IsElevated };
+    }
+
+    // A program that tries over and over can't fill the log.
+    private void Refused(string what)
+    {
+        if (what != _refused || Now - _refusedAt > TimeSpan.FromMinutes(1))
+        {
+            (_refused, _refusedAt) = (what, Now);
+            _rules.Log(what);
+        }
     }
 
     // Checked when it connects, and again before anything that lowers the protection.

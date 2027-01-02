@@ -259,7 +259,7 @@ public sealed partial class ModKeeper
             Look(settings, modsFolder, readAll: true);
             Act(settings);
             var pending = StillScanningIn(modsFolder, settings);
-            bool comingIn = _unfinished.Any(f => IsIn(f, modsFolder));
+            bool comingIn = ComingInto(modsFolder);
             string key = "game:" + modsFolder;
             if (settings.BlockDuringScan && (pending.Count > 0 || comingIn))
             {
@@ -280,7 +280,14 @@ public sealed partial class ModKeeper
                 answer = new StartAnswer(true, [], TimeSpan.Zero, false, loaded);
             }
 
-            SaveIfChanged();
+            try
+            {
+                SaveIfChanged();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log("couldn't save what was found: " + ex.Message); // maybe the disk is full, and that doesn't change the answer
+            }
         }
 
         Wake();
@@ -318,7 +325,18 @@ public sealed partial class ModKeeper
     }
 
     /// <summary>"Play with this mod": lets the new mods in before their scans are done. The scans go on.</summary>
-    public void PlayWith(string modsFolder) => AboutToPlay(modsFolder, mod => mod.LetIn = true);
+    public void PlayWith(string modsFolder)
+    {
+        lock (_gate)
+        {
+            _playAnyway.UnionWith(_cannotOpen.Concat(_unfinished).Where(f => IsIn(f, modsFolder)));
+        }
+
+        AboutToPlay(modsFolder, mod => mod.LetIn = true);
+    }
+
+    // Mods that are still being written, or that another program keeps closed.
+    private bool ComingInto(string modsFolder) => _unfinished.Concat(_cannotOpen).Any(f => IsIn(f, modsFolder) && !_playAnyway.Contains(f));
 
     /// <summary>"Play without this mod": keeps the new mods held, and stops blocking Minecraft because of them.</summary>
     public void PlayWithout(string modsFolder) => AboutToPlay(modsFolder, mod => mod.PlayWithout = !mod.WasHereBefore);
@@ -481,7 +499,7 @@ public sealed partial class ModKeeper
     {
         foreach (var stopped in _memory.Data.Notices.Where(n => n.Kind == NoticeKind.MinecraftStopped).ToList())
         {
-            if (StillScanningIn(stopped.Folder, settings).Count == 0 && !_unfinished.Any(f => IsIn(f, stopped.Folder)))
+            if (StillScanningIn(stopped.Folder, settings).Count == 0 && !ComingInto(stopped.Folder))
             {
                 Raise(stopped.Key, NoticeKind.ReadyToPlay, stopped.Mods, stopped.Folder);
             }

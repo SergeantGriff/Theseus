@@ -83,3 +83,7 @@ jobs:
       - name: Update Theseus and uninstall it with every choice
         if: success() || failure()
         run: scripts/test-stage8.ps1
+
+      - name: Other programs get in the way
+        if: success() || failure()
+        run: scripts/test-stage9.ps1

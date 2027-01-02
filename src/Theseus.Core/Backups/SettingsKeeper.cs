@@ -34,6 +34,11 @@ public sealed class SettingsCopies
     /// <summary>The copy that's being put back right now.</summary>
     public string Restoring { get; set; } = "";
 
+    /// <summary>The copy of how it was right before that.</summary>
+    public string Before { get; set; } = "";
+
+    /// <summary>By game: the copy that its settings should be like, which is the last one that was saved or put back.</summary>
+    public Dictionary<string, string> Wanted { get; set; } = [];
 }
 
 /// <summary>One setting that isn't the same in two copies.</summary>
@@ -91,6 +96,18 @@ public sealed class SettingsKeeper
         }
     }
 
+    /// <summary>The copy that the settings are compared with after a crash. Never the broken settings that an earlier restore saved.</summary>
+    public SettingsCopy? Last(string game)
+    {
+        lock (_gate)
+        {
+            var mine = Of(game);
+            return mine.FirstOrDefault(c => c.Id == _table.Data.Wanted.GetValueOrDefault(NameOf(game))) ?? mine.FirstOrDefault(c => !c.BeforeRestore);
+        }
+    }
+
+    private static string NameOf(string game) => Path.TrimEndingDirectorySeparator(game).ToUpperInvariant();
+
     /// <summary>Saves the settings as they are now, and lets the oldest copy go. Null when there are none yet.</summary>
     public SettingsCopy? Save(string game, bool beforeRestore = false)
     {
@@ -108,8 +125,14 @@ public sealed class SettingsKeeper
             string sha256 = Scanning.Fingerprint.Sha256Of(path);
             var copy = new SettingsCopy { Id = id, Game = game, When = _clock.GetUtcNow().UtcDateTime, Sha256 = sha256, Files = files.Count, BeforeRestore = beforeRestore };
             _table.Data.Copies.Add(copy);
-            var mine = _table.Data.Copies.Where(c => HeldMods.Same(c.Game, game) && c.Id != _table.Data.Restoring).ToList();
-            foreach (var old in mine.Take(mine.Count - Keep))
+            if (!beforeRestore)
+            {
+                _table.Data.Wanted[NameOf(game)] = id;
+            }
+
+            // The copy that's being put back, and the one that the settings should be like, never have to go.
+            var mine = _table.Data.Copies.Where(c => HeldMods.Same(c.Game, game)).ToList();
+            foreach (var old in mine.Where(c => c.Id != _table.Data.Restoring && c.Id != _table.Data.Wanted.GetValueOrDefault(NameOf(game)) && c != copy).Take(mine.Count - Keep).ToList())
             {
                 _table.Data.Copies.Remove(old);
             }
@@ -130,11 +153,12 @@ public sealed class SettingsKeeper
         lock (_gate)
         {
             var copy = Good(id);
-            _table.Data.Restoring = id; // first, so it's never the one that has to go
+            (_table.Data.Restoring, _table.Data.Before) = (id, ""); // first, so it's never the one that has to go
             _table.Save();
             try
             {
-                Save(copy.Game, beforeRestore: true);
+                _table.Data.Before = Save(copy.Game, beforeRestore: true)?.Id ?? "";
+                _table.Save();
             }
             catch
             {
@@ -144,7 +168,33 @@ public sealed class SettingsKeeper
             }
 
             StopPoint.Pass("b-ready");
+            _failed = MostTries; // the user is waiting for the answer
             FinishRestore();
+        }
+    }
+
+    private const int MostTries = 5;
+    private int _failed;
+
+    // Some files were put back and one can't be. Trying forever would undo what the user changes in the meantime, so
+    // everything goes back to how it was before the restore.
+    private void GiveUp()
+    {
+        var before = _table.Data.Copies.Find(c => c.Id == _table.Data.Before);
+        (_table.Data.Restoring, _table.Data.Before, _failed) = ("", "", 0);
+        _table.Save();
+        try
+        {
+            if (before is not null)
+            {
+                SettingsFiles.Put(before.Game, PathOf(before.Id));
+            }
+
+            _log("a settings file couldn't be put back, so nothing was changed");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _log("a settings file couldn't be put back: " + ex.Message);
         }
     }
 
@@ -160,11 +210,25 @@ public sealed class SettingsKeeper
 
             if (_table.Data.Copies.Find(c => c.Id == _table.Data.Restoring) is { } copy)
             {
-                SettingsFiles.Put(copy.Game, PathOf(copy.Id));
+                try
+                {
+                    SettingsFiles.Put(copy.Game, PathOf(copy.Id));
+                }
+                catch (Exception ex) when (ex is not Windows.NobodyLoggedInException and (IOException or UnauthorizedAccessException or InvalidDataException))
+                {
+                    if (++_failed >= MostTries)
+                    {
+                        GiveUp();
+                    }
+
+                    throw;
+                }
+
+                _table.Data.Wanted[NameOf(copy.Game)] = copy.Id;
                 _log($"put {copy.Files} settings files back");
             }
 
-            _table.Data.Restoring = "";
+            (_table.Data.Restoring, _table.Data.Before, _failed) = ("", "", 0);
             _table.Save();
             return true;
         }

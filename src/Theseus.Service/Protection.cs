@@ -65,7 +65,7 @@ public sealed class Protection : IDisposable
     private readonly Parts _parts;
     private readonly SelfUpdate _update;
     private string _updateTrouble = "";
-    private bool _updating;
+    private bool _updating, _toldAboutGames;
     private readonly UsageHistory _usage;
     private readonly PcLoad _load = new();
     private readonly Dictionary<int, TimeSpan> _used = [];
@@ -167,6 +167,7 @@ public sealed class Protection : IDisposable
         _pipe = new PipeServer(new PipeRules
         {
             Channel = place.Channel,
+            Owner = () => _place.Installed ? _user.Owner : "",
             Trusted = [ProgramPath(SelfProtection.WindowFile), ProgramPath("Theseus.Setup.exe"), .. place.AlsoTrusted],
             Own = Environment.ProcessPath!,
             Folder = place.Programs,
@@ -298,7 +299,7 @@ public sealed class Protection : IDisposable
     {
         if (_place.Installed)
         {
-            GuardSignal.Send(GuardSignal.Alive); // before anything that could take a while
+            ServiceControl.Tell(Product.Guard, ServiceControl.StillMoving); // before anything that could take a while
         }
 
         if (!_looking.TryEnter())
@@ -323,11 +324,6 @@ public sealed class Protection : IDisposable
                     _log.Write($"Self-protection is on. It holds {_files.Count} files.");
                 }
 
-                foreach (var end in _games.EndedBefore)
-                {
-                    _ = Task.Run(() => GameEnded(end));
-                }
-
                 _ = Task.Run(() => Safely("telling about the last run", () => TellAboutLastRun(changed)));
             }
 
@@ -345,6 +341,16 @@ public sealed class Protection : IDisposable
             if (_looks > 3 && MayUpdateItself && !_updating && _parts.Next.Length > 0)
             {
                 UpdateTheseus(byItself: true);
+            }
+
+            if (UserRights.Available && !_toldAboutGames)
+            {
+                // Theseus starts before anyone logs in, and the settings can only be read with the user's own rights.
+                _toldAboutGames = true;
+                foreach (var end in _games.EndedBefore)
+                {
+                    _ = Task.Run(() => GameEnded(end));
+                }
             }
 
             if (UserRights.Available && !_games.Playing)
@@ -389,7 +395,7 @@ public sealed class Protection : IDisposable
                 return;
             }
 
-            if (_settings.Now.IfSettingsChanged == IfSettingsChanged.Off || _copies.Of(game).FirstOrDefault() is not { } last || _copies.Changes(last.Id) is not { Count: > 0 } changes)
+            if (_settings.Now.IfSettingsChanged == IfSettingsChanged.Off || _copies.Last(game) is not { } last || _copies.Changes(last.Id) is not { Count: > 0 } changes)
             {
                 return;
             }
@@ -448,7 +454,7 @@ public sealed class Protection : IDisposable
     private string MakeCrashPack()
     {
         string game = Games.MaxBy(CrashPack.LastCrash) ?? throw new InvalidOperationException("Theseus doesn't scan any mods folder yet.");
-        var copy = _copies.Of(game).FirstOrDefault();
+        var copy = _copies.Last(game);
         IReadOnlyList<ChangedSetting> changes = [];
         try
         {
@@ -1180,7 +1186,7 @@ public sealed class Protection : IDisposable
             broken.Add("Block Minecraft during a scan");
         }
 
-        var (virusTotal, modrinth, badKey) = _keeper.Troubles;
+        var (virusTotal, modrinth, badKey, scanner) = _keeper.Troubles;
         string Method(bool on, bool trouble) => !on ? "Off" : trouble ? "Not working" : "Working";
         var installed = _keeper.Installed();
         bool hasKey = _settings.Key("VirusTotal").Length > 0;
@@ -1195,7 +1201,7 @@ public sealed class Protection : IDisposable
         {
             Version = Product.Version, Paused = _keeper.Paused, PausedUntil = _settings.State.PausedUntil, SelfProtection = now.SelfProtection, Firewall = now.Firewall,
             Broken = broken, Playing = _games.Playing,
-            Methods = new Dictionary<string, string> { ["Theseus scanner"] = Method(now.UseTheseusScanner, false), ["VirusTotal"] = Method(now.UseVirusTotal, virusTotal || !hasKey), ["Modrinth records"] = Method(now.UseModrinth, modrinth) },
+            Methods = new Dictionary<string, string> { ["Theseus scanner"] = Method(now.UseTheseusScanner, scanner), ["VirusTotal"] = Method(now.UseVirusTotal, virusTotal || !hasKey), ["Modrinth records"] = Method(now.UseModrinth, modrinth) },
             Installed = installed.Count, LastFullScan = lastScan, NextScan = _keeper.NextScan, Attention = [.. installed.Where(m => (m.Held && !m.KeptOut && m.Rating != ModRating.Scanning) || (m.Rating == ModRating.Dangerous && !m.KeptOut))], DangerousRan = ran,
             Scan = _keeper.Scan(false).Kind, HasVirusTotalKey = hasKey, VirusTotalKeyWorks = !badKey, HasCurseForgeKey = _settings.Key("CurseForge").Length > 0, SiteDates = _settings.State.SiteDates,
             InQuarantine = quarantined, Held = held
@@ -1233,7 +1239,7 @@ public sealed class Protection : IDisposable
         }
 
         _self.StepAside();
-        GuardSignal.Send(GuardSignal.Leave);
+        ServiceControl.Tell(Product.Guard, ServiceControl.MakeRoom);
         EndForUpdate?.Invoke();
     }
 

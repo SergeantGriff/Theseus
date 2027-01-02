@@ -13,7 +13,7 @@ public static partial class CrashPack
 {
     private const int MostOfOne = 400_000;
 
-    [GeneratedRegex(@"(?<=Setting user: )[^\r\n]+|(?<=--username[ ,]+)[^\s,\]]+|(?<=\b(?:Player|LocalPlayer|ClientPlayerEntity|ServerPlayer|ServerPlayerEntity|EntityPlayerSP|class_\d+)\[')[^'\r\n]+(?=')|\b\w{3,16}(?= (?:joined the game|left the game|lost connection|logged in with entity))|(?<=UUID of player )\S+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<=Setting user: )[^\r\n]+|(?<=--username[ ,]{1,9})[^\s,\]]+|(?<=\b(?:Player|LocalPlayer|ClientPlayerEntity|ServerPlayer|ServerPlayerEntity|EntityPlayerSP|class_\d+)\[')[^'\r\n]+(?=')|\b\w{3,16}(?= (?:joined the game|left the game|lost connection|logged in with entity))|(?<=UUID of player )\S+", RegexOptions.IgnoreCase)]
     private static partial Regex PlayerPlaces();
 
     [GeneratedRegex(@"\b[0-9a-f]{8}-?[0-9a-f]{4}-?[1-5][0-9a-f]{3}-?[0-9a-f]{4}-?[0-9a-f]{12}\b", RegexOptions.IgnoreCase)]
@@ -22,10 +22,10 @@ public static partial class CrashPack
     [GeneratedRegex(@"\beyJ[\w\-]{5,}(?:\.[\w\-]*){0,2}|\b(?:gh[pousr]_|github_pat_|mfa\.|xox[a-z]-|sk-)[\w\-]{10,}|\b[\w\-]{24,28}\.[\w\-]{6}\.[\w\-]{27,}")]
     private static partial Regex KnownKeys();
 
-    [GeneratedRegex(@"(?<name>(?:access|refresh|session|client|auth|api|private|secret|login|bearer|discord|bot)?[ _\-.]*(?:token|password|passwd|secret|api[ _\-]?key|session[ _\-]?id|authorization|xuid|client[ _\-]?id))(?<between>[""']?\s*(?:[:=,]|\bis\b)\s*(?:Bearer\s+)?[""']?|\s+(?=\S{20,}))(?<value>[^\s""',;\]\)}]+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<name>(?:access|refresh|session|client|auth|api|private|secret|login|bearer|discord|bot)?[ _\-.]{0,3}(?:token|password|passwd|secret|api[ _\-]?key|session[ _\-]?id|authorization|xuid|client[ _\-]?id))(?<between>[""']?\s*(?:[:=,]|\bis\b)\s*(?:Bearer\s+)?[""']?|\s{1,9}(?=\S{20,}))(?<value>[^\s""',;\]\)}]+)", RegexOptions.IgnoreCase)]
     private static partial Regex NamedSecrets();
 
-    [GeneratedRegex(@"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")]
+    [GeneratedRegex(@"[\w.+\-]{1,64}@[\w\-]+(?:\.[\w\-]+)+")]
     private static partial Regex Mail();
 
     [GeneratedRegex(@"(?<![\w.\-])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w.\-])")]
@@ -34,7 +34,7 @@ public static partial class CrashPack
     [GeneratedRegex(@"(?<![\w:.])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])|(?<![\w:.])(?:[0-9a-f]{1,4}:){1,6}:(?:[0-9a-f]{1,4}:?){1,6}(?![\w:])", RegexOptions.IgnoreCase)]
     private static partial Regex Ipv6();
 
-    [GeneratedRegex(@"(?<=Connecting to |Connected to |Server brand.{0,40}from |Pinging |ServerAddress\{?|lastServer:|server address[:=] ?|--server[ ,]+|--quickPlayMultiplayer[ ,]+)[^\s,\]}]+", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<=Connecting to |Connected to |Server brand.{0,40}from |Pinging |ServerAddress\{?|lastServer:|server address[:=] ?|--server[ ,]{1,9}|--quickPlayMultiplayer[ ,]{1,9})[^\s,\]}]+", RegexOptions.IgnoreCase)]
     private static partial Regex ServerPlaces();
 
     [GeneratedRegex(@"(?<=[\\/](?:Users|home|Documents and Settings)[\\/]+)[^\\/\r\n""':*?<>|]+", RegexOptions.IgnoreCase)]

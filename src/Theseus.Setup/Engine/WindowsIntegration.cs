@@ -126,6 +126,12 @@ internal static class WindowsIntegration
             return [];
         }
 
+        if (!IsOurs(new DirectoryInfo(DataDir)))
+        {
+            log.Warn($"{DataDir} isn't Theseus's own folder, so it stays as it is.");
+            return [DataDir];
+        }
+
         Native.EnablePrivilege("SeTakeOwnershipPrivilege");
         Native.EnablePrivilege("SeRestorePrivilege");
 
@@ -181,6 +187,21 @@ internal static class WindowsIntegration
 
         log.Info("Kept: " + string.Join(", ", keep));
         return left;
+    }
+
+    // Any program can make a folder with this name before Theseus is installed, or a link to another place. Taking that over
+    // with administrator rights would change somebody else's files.
+    private static bool IsOurs(DirectoryInfo folder)
+    {
+        try
+        {
+            return (folder.Attributes & FileAttributes.ReparsePoint) == 0 && folder.GetAccessControl(AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner
+                && (owner.IsWellKnown(WellKnownSidType.LocalSystemSid) || owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static bool HasAny(string folder, string files)
@@ -291,7 +312,7 @@ internal static class WindowsIntegration
         }
     }
 
-    private static string? ImagePath(int pid)
+    internal static string? ImagePath(int pid)
     {
         IntPtr handle = Native.OpenProcess(Native.ProcessQueryLimitedInformation, false, pid);
         if (handle == IntPtr.Zero)

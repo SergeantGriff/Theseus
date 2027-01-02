@@ -116,6 +116,14 @@ internal static class ServiceOps
         // Right after it starts, Theseus needs a moment before it listens.
         using var pipe = new NamedPipeClientStream(".", Channel, PipeDirection.InOut);
         pipe.Connect(command == Questions.Stop ? 5000 : 30000);
+
+        // Another program could have taken that name first. It would get the keys, and say that everything worked.
+        string real = Path.Combine(Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location)!, Services[0].File);
+        if (!Native.GetNamedPipeServerProcessId(pipe.SafePipeHandle, out int server) || !string.Equals(WindowsIntegration.ImagePath(server), real, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("another program passes for Theseus");
+        }
+
         byte[] ask = Encoding.UTF8.GetBytes($"{{\"t\":\"req\",\"id\":1,\"cmd\":\"{command}\"{(json is null ? "" : ",\"data\":" + json)}}}");
         pipe.Write(BitConverter.GetBytes(ask.Length), 0, 4);
         pipe.Write(ask, 0, ask.Length);

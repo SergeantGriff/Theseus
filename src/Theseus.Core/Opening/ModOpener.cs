@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Theseus.Core.Scanning;
+using Theseus.Core.Windows;
 
 namespace Theseus.Core.Opening;
 
@@ -37,8 +38,17 @@ public sealed class PrivateCopy : IDisposable
     /// <summary>The fingerprints of exactly what's in the copy, so nothing can be swapped between scanning and judging.</summary>
     public Fingerprint Print { get; }
 
+    // Reading a file never fills the disk that Theseus's own records need.
+    private const long Spare = 50 << 20;
+
     public static PrivateCopy Take(string mod, string workFolder, bool own = false)
     {
+        long size = own ? new FileInfo(mod).Length : UserRights.Run(() => new FileInfo(mod).Length);
+        if (new DriveInfo(Path.GetFullPath(workFolder)).AvailableFreeSpace < size + Spare)
+        {
+            throw new IOException("there isn't enough room on the disk");
+        }
+
         string folder = Path.Combine(workFolder, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try

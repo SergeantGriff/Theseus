@@ -439,8 +439,17 @@ public sealed partial class ModKeeper
     {
         if (!Mods.TryGetValue(update.NewSha256, out var mod) || !File.Exists(StagedPath(update)))
         {
+            // Something else took the download away, maybe an antivirus program. It isn't downloaded over and over.
             (update.Step, update.File) = (UpdateStep.Offered, "");
             _updatesChanged = true;
+            Later("update " + update.Path);
+            _tries["gone " + update.Path] = _tries.GetValueOrDefault("gone " + update.Path) + 1;
+            if (_tries["gone " + update.Path] >= MostTries)
+            {
+                _tries.Remove("gone " + update.Path);
+                Stop(update, "another program removed the download");
+            }
+
             return;
         }
 

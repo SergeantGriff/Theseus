@@ -41,7 +41,7 @@ internal sealed class ModsPage : Page
         }
         else if (what.Length > 0)
         {
-            (_inQuarantine, _chosen, _filter) = (false, what, 0);
+            (_inQuarantine, _chosen, _filter, _folder) = (false, what, 0, "");
             _search.Text.Text = "";
         }
     }
@@ -295,7 +295,7 @@ internal sealed class ModsPage : Page
         var picked = _ticked.Count > 0 ? _quarantine.Where(q => _ticked.Contains(q.Id)).ToList() : [chosen];
         var below = Ui.Row(12, Ui.Grow(Ui.Text($"{picked.Count} selected", Look.Quiet)),
             Ui.Button("Restore", () => picked.ForEach(q => Shell.Show(new RestoreWindow(Shell, q))), height: 44, x: 14),
-            Ui.Button("Delete", () => Shell.Show(new SureWindow(picked.Count == 1 ? $"Delete {picked[0].Name}?" : $"Delete {picked.Count} mods?", "This removes it from your PC for good. You can't undo this.", "Delete", "Keep in Quarantine", () => picked.ForEach(q => Shell.Ask(Commands.DeleteForGood, new QuarantineChoice(q.Id))))), height: 44, x: 14));
+            Ui.Button("Delete", () => Shell.Show(new SureWindow(picked.Count == 1 ? $"Delete {picked[0].Name}?" : $"Delete {picked.Count} mods?", picked.Count == 1 ? "This removes it from your PC for good. You can't undo this." : "This removes them from your PC for good. You can't undo this.", "Delete", "Keep in Quarantine", () => picked.ForEach(q => Shell.Ask(Commands.DeleteForGood, new QuarantineChoice(q.Id))))), height: 44, x: 14));
         return Ui.Columns(24, false, (new GridLength(1, GridUnitType.Star), Ui.Col(16, Ui.Box(Look.Panel, 8, Ui.Pad(0, 8), list), below, when)), (new GridLength(420), About(chosen)));
     }
 

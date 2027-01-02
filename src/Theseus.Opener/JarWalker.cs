@@ -1,5 +1,3 @@
-using System.IO.Compression;
-
 namespace Theseus.Opener;
 
 internal enum PieceKind { Code, Text }
@@ -47,11 +45,12 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
 
     private void Walk(Stream file, Jar jar, int depth)
     {
-        using var zip = new ZipArchive(file, ZipArchiveMode.Read);
+        var zip = JarReader.Open(file, limits.Entries + 1);
+        Problem ??= zip.Problem;
         var inside = new List<(string Name, string Where, byte[] Data)>();
         foreach (var entry in zip.Entries)
         {
-            jar.Entries.Add(entry.FullName);
+            jar.Entries.Add(entry.Name);
         }
 
         onJar(jar);
@@ -63,22 +62,27 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
                 return;
             }
 
-            string where = jar.Where.Length == 0 ? entry.FullName : jar.Where + " > " + entry.FullName;
+            string where = jar.Where.Length == 0 ? entry.Name : jar.Where + " > " + entry.Name;
             try
             {
-                using var stream = entry.Open();
+                using var stream = zip.Open(entry);
                 var start = new byte[4];
                 int got = stream.ReadAtLeast(start, 4, throwOnEndOfStream: false);
                 _read += got;
                 bool code = ClassFile.LooksLikeOne(start.AsSpan(0, got));
                 bool packed = got == 4 && start[0] == 'P' && start[1] == 'K' && start[2] == 3 && start[3] == 4;
-                bool text = TextEndings.Contains(Path.GetExtension(entry.FullName));
+                bool text = TextEndings.Contains(Path.GetExtension(entry.Name));
                 if (!code && !packed && !text)
                 {
                     continue; // pictures, sounds and the like
                 }
 
                 byte[]? data = ReadRest(stream, start.AsSpan(0, got));
+                if (data is not null && data.Length != entry.Size)
+                {
+                    Problem ??= "part of it isn't as big as it says"; // another reader could stop too early
+                }
+
                 if (data is null)
                 {
                     Problem ??= "it unpacks to far more than a real mod";
@@ -89,11 +93,11 @@ internal sealed class JarWalker(Limits limits, Action<Jar> onJar, Action<Piece> 
                 }
                 else if (packed)
                 {
-                    inside.Add((entry.FullName, where, data));
+                    inside.Add((entry.Name, where, data));
                 }
                 else
                 {
-                    onPiece(new Piece(code ? PieceKind.Code : PieceKind.Text, entry.FullName, where, jar, data));
+                    onPiece(new Piece(code ? PieceKind.Code : PieceKind.Text, entry.Name, where, jar, data));
                 }
             }
             catch (Exception ex) when (ex is InvalidDataException or IOException or NotSupportedException)

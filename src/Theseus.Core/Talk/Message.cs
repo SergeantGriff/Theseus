@@ -85,6 +85,9 @@ public static class Commands
     /// <summary>Installs the newest version of Theseus.</summary>
     public const string UpdateTheseus = "parts.install";
 
+    /// <summary>Said to the window of another user of this PC, before the service hangs up.</summary>
+    public const string OtherUser = "user.other";
+
     /// <summary>The answer when Windows has to ask the user first.</summary>
     public const string NeedsApproval = "NEEDS_APPROVAL";
 

@@ -69,7 +69,7 @@ internal sealed class ScanPage(Shell shell) : Page(shell)
             numbers.Children.Add(cell);
         }
 
-        Number(_scan.Done, _scan.All, "mods scanned", Look.Title);
+        Number(_scan.Done, _scan.All, _scan.Done == 1 ? "mod scanned" : "mods scanned", Look.Title);
         Number(_scan.Clean, null, "clean", Look.GreenText);
         Number(_scan.Suspicious, null, "suspicious", Look.OrangeText);
         Number(_scan.Dangerous, null, "dangerous", Look.RedText);

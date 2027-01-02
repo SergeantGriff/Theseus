@@ -130,6 +130,11 @@ public sealed class HeldMods(SealedTable<HeldList> table, Action<string> log)
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
+            if (!ModFile.HasFolder(held.HeldAs))
+            {
+                throw new IOException("its folder isn't there right now", ex); // a USB drive or a network folder. It's tried again.
+            }
+
             return ReleaseResult.NotOurs;
         }
     }

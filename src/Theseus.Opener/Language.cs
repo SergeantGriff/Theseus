@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
@@ -15,10 +14,10 @@ internal static class Language
     {
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         int letters = 0;
-        using var zip = new ZipArchive(mod, ZipArchiveMode.Read);
-        foreach (var entry in zip.Entries.Where(e => IsEnglish(e.FullName)).Take(20))
+        var zip = JarReader.Open(mod, 200_000);
+        foreach (var entry in zip.Entries.Where(e => IsEnglish(e.Name)).Take(20))
         {
-            using var inside = entry.Open();
+            using var inside = zip.Open(entry);
             var data = new byte[MostBytes];
             int size = inside.ReadAtLeast(data, data.Length, false);
             if (size == data.Length)

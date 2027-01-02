@@ -19,11 +19,19 @@ internal sealed class App : Application
     private NoticeCenter? _notices;
     private TrayIcon? _tray;
     private MainWindow? _window;
+    private bool _leaving;
 
     public App(EventWaitHandle show, bool hidden)
     {
         _show = show;
         _hidden = hidden;
+        _brain.Heard += (what, _) =>
+        {
+            if (what == Theseus.Core.Talk.Commands.OtherUser)
+            {
+                Dispatcher.BeginInvoke(NotForThisUser);
+            }
+        };
         _shell = new Shell(_brain) { Open = Open, Show = ShowSmall };
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
     }
@@ -49,6 +57,24 @@ internal sealed class App : Application
 
         _look.Tick += async (_, _) => await Refresh();
         _look.Start();
+    }
+
+    // Theseus works for one user of a PC. For anyone else there's nothing to show, and no shield by the clock.
+    private void NotForThisUser()
+    {
+        if (_leaving)
+        {
+            return;
+        }
+
+        _leaving = true;
+        _look.Stop();
+        if (!_hidden)
+        {
+            _shell.Say("Theseus works for another user", "On this PC, Theseus looks after the Minecraft of another Windows user. Log in as that user to see it or change anything.");
+        }
+
+        Shutdown();
     }
 
     private async Task Refresh()

@@ -1,4 +1,5 @@
 using Theseus.Core.Guarding;
+using Theseus.Core.Protecting;
 using Theseus.Core.Scanning;
 using Theseus.Core.Storage;
 using Theseus.Core.Updating;
@@ -57,6 +58,9 @@ public sealed class GameGuard : IDisposable
     private readonly string _boot;
     private volatile bool _ended;
 
+    /// <summary>Only tests change it.</summary>
+    internal TimeSpan MostPause { get; init; } = LongestPause;
+
     /// <param name="timeToClose">Only tests change it.</param>
     /// <param name="boot">Which start of Windows this is.</param>
     public GameGuard(ModKeeper keeper, IPrograms programs, Func<GuardSettings> settings, string dataFolder, MasterKey key, Action<string> log, TimeSpan? timeToClose = null, string boot = "")
@@ -95,9 +99,14 @@ public sealed class GameGuard : IDisposable
     /// <summary>A Java program just started. It's paused right here, and everything else happens after that.</summary>
     public Task JavaStarted(int id)
     {
-        if (_ended || _keeper.Paused || _programs.Open(id) is not { } program)
+        if (_ended || _programs.Open(id) is not { } program)
         {
             return Task.CompletedTask;
+        }
+
+        if (_keeper.Paused)
+        {
+            return Task.Run(() => Follow(program)); // nothing stops it, but Theseus has to know what ran
         }
 
         if (!program.Pause())
@@ -111,18 +120,17 @@ public sealed class GameGuard : IDisposable
 
     private void Consider(IProgram program)
     {
-        bool paused = true, keep = false, noted = false;
+        bool paused = true, keep = false;
         try
         {
+            Note(program, true); // first, so it never stays frozen when Theseus is stopped right now
             if (FolderOf(program) is not { } folder)
             {
                 return; // another program, or a game in a folder that Theseus doesn't scan
             }
 
-            Note(program, true);
-            noted = true;
             var deciding = Task.Run(() => _keeper.MayStart(folder));
-            if (!deciding.Wait(LongestPause))
+            if (!deciding.Wait(MostPause))
             {
                 program.Resume();
                 paused = false;
@@ -135,6 +143,15 @@ public sealed class GameGuard : IDisposable
                 Add(new Game(program, folder, answer.Loaded, [.. _keeper.Dangerous(answer.Loaded).Select(d => d.Mod.Record.Sha256)]));
                 keep = true;
                 _log($"Minecraft started with {answer.Loaded.Count} mods");
+            }
+            else if (!paused)
+            {
+                // It went on in the meantime, and somebody may be playing already. So it gets to save first.
+                var game = new Game(program, folder, [], []);
+                Add(game);
+                keep = true;
+                _ = Close(game);
+                _log($"Minecraft has to close: {answer.StillScanning.Count} new mods are still being scanned");
             }
             else
             {
@@ -154,11 +171,7 @@ public sealed class GameGuard : IDisposable
                 program.Resume(); // whatever went wrong, it never stays frozen
             }
 
-            if (noted)
-            {
-                Note(program, false);
-            }
-
+            Note(program, false);
             if (!keep)
             {
                 program.Dispose();
@@ -176,7 +189,7 @@ public sealed class GameGuard : IDisposable
             _games.Add(game);
             _paused.Data.Running.RemoveAll(r => r.Id == game.Program.Id);
             _paused.Data.Running.Add(new RunningGame(game.Program.Id, game.Program.Started, game.Folder, _boot));
-            _paused.Save();
+            Save();
         }
 
         _ = game.Program.Ended.ContinueWith(_ => Closed(game), TaskScheduler.Default);
@@ -192,7 +205,7 @@ public sealed class GameGuard : IDisposable
             }
 
             _paused.Data.Running.RemoveAll(r => r.Id == game.Program.Id && r.Started == game.Program.Started);
-            _paused.Save();
+            Save();
         }
 
         bool crashed = game.Forced || game.Program.ExitCode is not (0 or null) || LeftCrash(game.Folder, game.Program.Started);
@@ -290,7 +303,20 @@ public sealed class GameGuard : IDisposable
                 _paused.Data.Games.Add(new PausedGame(program.Id, program.Started));
             }
 
+            Save();
+        }
+    }
+
+    // A full disk can keep this from being written down. It must never change what happens to the game.
+    private void Save()
+    {
+        try
+        {
             _paused.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log("couldn't write down which games are running: " + ex.Message);
         }
     }
 
@@ -313,7 +339,7 @@ public sealed class GameGuard : IDisposable
         }
 
         _paused.Data.Games.Clear();
-        _paused.Save();
+        Save();
     }
 
     // Minecraft and Java both leave a file behind when they crash.
@@ -336,6 +362,34 @@ public sealed class GameGuard : IDisposable
         }
     }
 
+    // A game that Theseus couldn't check when it started, because it was off or paused.
+    private void Follow(IProgram program)
+    {
+        bool keep = false;
+        try
+        {
+            if (!program.HasEnded && FolderOf(program) is { } folder)
+            {
+                var loaded = _keeper.AlreadyPlaying(folder, program.Started);
+
+                // With "Ask me first", what was known to be dangerous before the game started is what the user chose to play with.
+                HashSet<string> known = _settings().WhenDangerous == WhenDangerous.Automatic ? [] : [.. _keeper.Dangerous(loaded).Where(d => d.Mod.Scanned < program.Started).Select(d => d.Mod.Record.Sha256)];
+                Add(new Game(program, folder, loaded, known));
+                keep = true;
+                _log($"Minecraft is running with {loaded.Count} mods, and wasn't checked when it started");
+            }
+        }
+        catch (Exception ex)
+        {
+            _log("couldn't look at a Java program that was already running: " + ex.Message);
+        }
+
+        if (!keep)
+        {
+            program.Dispose();
+        }
+    }
+
     // Games that were started before Theseus, and ones that ended while it was off.
     private void FindRunning()
     {
@@ -346,21 +400,7 @@ public sealed class GameGuard : IDisposable
                 continue;
             }
 
-            try
-            {
-                if (!program.HasEnded && FolderOf(program) is { } folder)
-                {
-                    Add(new Game(program, folder, _keeper.AlreadyPlaying(folder, program.Started), []));
-                    _log("Minecraft was already running");
-                    continue;
-                }
-            }
-            catch (IOException ex)
-            {
-                _log("couldn't look at a Java program that was already running: " + ex.Message);
-            }
-
-            program.Dispose();
+            Follow(program);
         }
 
         lock (_gate)
@@ -369,9 +409,9 @@ public sealed class GameGuard : IDisposable
             if (gone.Count > 0)
             {
                 // The PC was started again in between, so the game went down with it. Otherwise only a crash file can tell.
-                EndedBefore = [.. gone.Select(r => new GameEnd(r.Folder, r.Boot != _boot || LeftCrash(r.Folder, r.Started)))];
+                EndedBefore = [.. gone.Select(r => new GameEnd(r.Folder, r.Boot != _boot || (r.Boot == Boot.Now && !Boot.IsThis(r.Boot, r.Started)) || LeftCrash(r.Folder, r.Started)))];
                 _paused.Data.Running.RemoveAll(gone.Contains);
-                _paused.Save();
+                Save();
             }
         }
     }

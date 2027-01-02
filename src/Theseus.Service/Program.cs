@@ -58,6 +58,11 @@ internal sealed class TheseusService() : WindowsService(Product.Service)
     {
         try
         {
+            if (!DataFolder.IsReady(Data))
+            {
+                return; // somebody else made that folder, and nothing gets written there with the rights of Windows
+            }
+
             using var log = new LogFile(Path.Combine(Data, "logs"), "problems");
             log.Write(problem.ToString());
         }

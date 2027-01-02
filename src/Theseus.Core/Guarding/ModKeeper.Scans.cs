@@ -135,7 +135,14 @@ public sealed partial class ModKeeper
             if ((!playing || Now - mod.Scanned >= after + TooLate) && (HasPlace(mod) || _quarantine.Has(mod.Record.Sha256)))
             {
                 AskAgain(mod, settings);
-                due.Add(mod.Record.Sha256);
+                if (mod.Rechecking)
+                {
+                    due.Add(mod.Record.Sha256);
+                }
+                else
+                {
+                    mod.Scanned = Now; // VirusTotal and Modrinth are both off, so there's nothing to ask again
+                }
             }
         }
 
@@ -311,6 +318,7 @@ public sealed partial class ModKeeper
         lock (_gate)
         {
             _changed = true;
+            _read.Works();
             _later.Remove("read " + path);
             mod.IsMod ??= isMod;
             var to = mod.Record;

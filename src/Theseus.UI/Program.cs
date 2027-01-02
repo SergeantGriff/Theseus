@@ -27,14 +27,45 @@ internal static class Program
             return Approve(number).GetAwaiter().GetResult();
         }
 
+        bool hidden = args is ["--tray"];
         try
         {
-            return Show(hidden: args is ["--tray"]);
+            return Show(hidden);
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException && hidden && AnotherOne())
         {
-            return 0; // one that was started as administrator is already running, and this one may not talk to it
+            return 0; // the shield is there already, started as administrator, and this one may not talk to it
         }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException)
+        {
+            // Another program took Theseus's names, so that its window and its warnings stay away. It does without them. That
+            // can mean two shields by the clock, which is better than none.
+            using var own = new EventWaitHandle(false, EventResetMode.AutoReset);
+            return new App(own, hidden).Run();
+        }
+    }
+
+    // Whether the real Theseus is running for this user already. Only its name doesn't prove that.
+    private static bool AnotherOne()
+    {
+        using var me = Process.GetCurrentProcess();
+        bool found = false;
+        foreach (var other in Process.GetProcessesByName(me.ProcessName))
+        {
+            using (other)
+            {
+                try
+                {
+                    found |= other.Id != me.Id && other.SessionId == me.SessionId && string.Equals(Programs.PathOf(other.Id), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+                }
+                catch (InvalidOperationException)
+                {
+                    // It ended just now.
+                }
+            }
+        }
+
+        return found;
     }
 
     private static int Show(bool hidden)
@@ -43,7 +74,7 @@ internal static class Program
         using var one = new Mutex(false, @"Local\Theseus.Window");
         try
         {
-            if (!one.WaitOne(0))
+            if (!one.WaitOne(0) && AnotherOne())
             {
                 if (!hidden)
                 {
