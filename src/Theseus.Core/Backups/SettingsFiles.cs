@@ -15,11 +15,13 @@ public static class SettingsFiles
     /// <summary>Minecraft's list of servers. It's never shown, because it has addresses in it.</summary>
     public const string Servers = "servers.dat";
 
+    private const string HalfDone = ".theseus-new";
+
     // Things some mods keep between their settings that aren't settings.
     private static readonly HashSet<string> NotSettings = new(StringComparer.OrdinalIgnoreCase)
     {
         ".jar", ".zip", ".gz", ".7z", ".rar", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ogg", ".mp3", ".wav", ".log", ".exe", ".dll", ".so", ".dylib", ".class",
-        ".tmp", ".lock", ".mca", ".schem", ".schematic", ".litematic", ".db", ".sqlite", ".obj", ".ttf", ".otf"
+        ".tmp", ".lock", ".mca", ".schem", ".schematic", ".litematic", ".db", ".sqlite", ".obj", ".ttf", ".otf", HalfDone
     };
 
     /// <summary>The settings files that a game has now, as paths inside its folder, with / between the parts.</summary>
@@ -131,7 +133,7 @@ public static class SettingsFiles
                 }
 
                 var data = new byte[file.Length];
-                return data.AsSpan(0, file.ReadAtLeast(data, data.Length, false)).ToArray();
+                return file.ReadAtLeast(data, data.Length, false) == data.Length ? data : throw new IOException(name + " is being written right now");
             });
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
@@ -178,19 +180,27 @@ public static class SettingsFiles
             UserRights.Run(() =>
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                string half = to + ".theseus-new";
-                using (var file = new FileStream(half, FileMode.Create, FileAccess.Write, FileShare.None))
+                string half = to + HalfDone;
+                try
                 {
-                    file.Write(data);
-                    file.Flush(flushToDisk: true);
-                }
+                    using (var file = new FileStream(half, FileMode.Create, FileAccess.Write, FileShare.None))
+                    {
+                        file.Write(data);
+                        file.Flush(flushToDisk: true);
+                    }
 
-                if (new FileInfo(to) is { Exists: true, IsReadOnly: true } locked)
+                    if (new FileInfo(to) is { Exists: true, IsReadOnly: true } locked)
+                    {
+                        locked.IsReadOnly = false;
+                    }
+
+                    File.Move(half, to, overwrite: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    locked.IsReadOnly = false;
+                    File.Delete(half); // no mod should ever find it
+                    throw;
                 }
-
-                File.Move(half, to, overwrite: true);
             });
             Storage.StopPoint.Pass("b-put-one");
         }

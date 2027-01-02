@@ -45,7 +45,7 @@ internal sealed class ClassFile
             {
                 case 1: // text
                     int length = U2(data, at + 1);
-                    text[i] = Encoding.UTF8.GetString(data.Slice(at + 3, length));
+                    text[i] = Letters(data.Slice(at + 3, length));
                     at += 3 + length;
                     break;
                 case 3 or 4 or 9 or 10 or 11 or 12 or 17 or 18:
@@ -83,7 +83,8 @@ internal sealed class ClassFile
             }
             else if (kind[i] == 7)
             {
-                classes.Add(Text(a[i]).TrimStart('[').TrimStart('L').TrimEnd(';'));
+                string used = Text(a[i]);
+                classes.Add(used.StartsWith('[') ? used.TrimStart('[').TrimStart('L').TrimEnd(';') : used);
             }
             else if (kind[i] is 9 or 10 or 11 && b[i] < count && kind[b[i]] == 12)
             {
@@ -94,6 +95,30 @@ internal sealed class ClassFile
         }
 
         return new ClassFile { Name = Class(U2(data, at + 2)), Texts = [.. texts], UsedClasses = [.. classes], Calls = [.. calls], Uses = [.. uses] };
+    }
+
+    // Java writes two kinds of letters in its own way: an empty one, and ones like emoji as two halves.
+    private static string Letters(ReadOnlySpan<byte> data)
+    {
+        if (data.IndexOfAny((byte)0xC0, (byte)0xED) < 0)
+        {
+            return Encoding.UTF8.GetString(data);
+        }
+
+        var letters = new StringBuilder(data.Length);
+        for (int i = 0; i < data.Length;)
+        {
+            int size = data[i] < 0x80 ? 1 : data[i] < 0xE0 ? 2 : 3;
+            if (i + size > data.Length)
+            {
+                break;
+            }
+
+            letters.Append((char)(size == 1 ? data[i] : size == 2 ? ((data[i] & 0x1F) << 6) | (data[i + 1] & 0x3F) : ((data[i] & 0xF) << 12) | ((data[i + 1] & 0x3F) << 6) | (data[i + 2] & 0x3F)));
+            i += size;
+        }
+
+        return letters.ToString();
     }
 
     private static int U2(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16BigEndian(data[at..]);

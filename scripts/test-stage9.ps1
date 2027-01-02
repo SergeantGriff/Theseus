@@ -124,10 +124,22 @@ $code = Invoke-Quiet $setup '/quiet' 60
 $file.Dispose()
 Check 'two installers at the same time still wait for each other' ($code -eq 1618 -and -not (Test-Path $lock)) "code $code"
 
-# ---- 4. Orders for the guard helper
-$wrong = foreach ($order in 200, 201) { & sc.exe control TheseusGuard $order | Out-Null; if ($LASTEXITCODE -ne 5) { "$order gave $LASTEXITCODE" } }
-Start-Sleep -Seconds 4
-Check 'nobody but the service can tell the guard helper to step aside' (-not $wrong -and "$(Get-Id Theseus) $(Get-Id TheseusGuard)" -eq $before) "$($wrong -join ', ')"
+# ---- 4. Names that only Windows' own account may use
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Security.Principal;
+public static class Place {
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateBoundaryDescriptorW(string name, uint flags);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool AddSIDToBoundaryDescriptor(ref IntPtr edge, byte[] sid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreatePrivateNamespaceW(IntPtr rights, IntPtr edge, string place);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr OpenPrivateNamespaceW(IntPtr edge, string place);
+    public static bool Enter() {
+        var who = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null); var sid = new byte[who.BinaryLength]; who.GetBinaryForm(sid, 0);
+        IntPtr edge = CreateBoundaryDescriptorW("Theseus.Guard", 0);
+        return AddSIDToBoundaryDescriptor(ref edge, sid) && (CreatePrivateNamespaceW(IntPtr.Zero, edge, "TheseusGuard") != IntPtr.Zero || OpenPrivateNamespaceW(edge, "TheseusGuard") != IntPtr.Zero);
+    }
+}
+'@
+Check 'nobody else gets to where the service and the guard helper talk, not even an administrator' (-not [Place]::Enter())
 
 # ---- 5. Keeping the shield and the window away
 foreach ($way in 'mutex', 'event') {

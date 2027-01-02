@@ -81,6 +81,7 @@ internal static class ReviewTests
         Checks.Section("What the separate reviewers found: mods and scans");
         Mods(work);
         await Engines(work);
+        Reading();
         Checks.Section("What the separate reviewers found: updates");
         Updates(work);
     }
@@ -262,6 +263,11 @@ internal static class ReviewTests
             Checks.That("when the user goes back to an older copy, that's the one it's compared with", keeper.Last(game)!.Id == chosen.Id && File.ReadAllText(options) == "fov:50\n");
         }
 
+        var odd1 = SettingsReader.Read("a.yml", System.Text.Encoding.UTF8.GetBytes("""
+            path: "C:\\new \"x\" and\\n"
+            """));
+        Checks.That("a backslash in a settings file is shown the way it is", odd1?["path"] == @"C:\new ""x"" and\n", odd1?["path"] ?? "");
+
         {
             var (game, _, keeper, _) = SettingsPc(work, "stuck");
             string one = Path.Combine(game, "config", "a.json"), odd = Path.Combine(game, "config", "b");
@@ -283,7 +289,7 @@ internal static class ReviewTests
 
             bool asBefore = File.ReadAllText(one) == "{\"x\":2}";
             File.WriteAllText(one, "{\"x\":3}");
-            Checks.That("a restore that can't be finished changes nothing, says so, and isn't tried over and over", told.Length > 0 && asBefore && !keeper.FinishRestore() && File.ReadAllText(one) == "{\"x\":3}", told + File.ReadAllText(one));
+            Checks.That("a restore that can't be finished changes nothing, says so, and isn't tried over and over", told.Length > 0 && asBefore && !keeper.FinishRestore() && Directory.GetFiles(Path.Combine(game, "config")).Length == 1 && File.ReadAllText(one) == "{\"x\":3}", told + File.ReadAllText(one));
         }
 
         {
@@ -390,6 +396,19 @@ internal static class ReviewTests
         var record = new ScanRecord { Sha256 = "x", Read = ReadState.Read, Modrinth = Answer.Known };
         await new VirusTotal(web, new SealedTable<VirusTotalUse>(Path.Combine(folder, "vt.txt"), new byte[32]), () => "k").Ask(record);
         Checks.That("\"0 of 0 engines\" is no pass: no antivirus program has seen the file yet", record.VirusTotal == Answer.NeverSeen && Judge.Decide(record, new ScanSettings()).Outcome == Outcome.CleanButNew);
+    }
+
+    private static void Reading()
+    {
+        static Opener.ModId? Info(string file, string text) => Opener.ModIds.Read(file, System.Text.Encoding.UTF8.GetBytes(text));
+        var forge = Info("META-INF/mods.toml", "# like [[mods]]\n[[mods]] # the mod\n# see [[docs]]\nmodId=\"lamp\"\nversion='1.2'\ndisplayName=\"Joe's Lamp\"\n[[dependencies.lamp]]\nmodId=\"shade\"\nmandatory=true\n");
+        Checks.That("brackets in a comment and an apostrophe in a name don't confuse it", forge is { Id: "lamp", Version: "1.2", Name: "Joe's Lamp", Needs: ["shade"] }, forge?.ToString() ?? "");
+        Checks.That("the name of a Quilt mod is found", Info("quilt.mod.json", "{\"quilt_loader\":{\"id\":\"lamp\",\"version\":\"1\",\"metadata\":{\"name\":\"Lamp\"}}}") is { Id: "lamp", Name: "Lamp" });
+
+        // A piece of Java code with three texts: a class called Lamp, "a", an empty letter and "b", and an emoji in two halves.
+        byte[] code = [0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65, 0, 7, 1, 0, 4, .. "Lamp"u8, 7, 0, 1, 1, 0, 4, 0x61, 0xC0, 0x80, 0x62, 8, 0, 3, 1, 0, 6, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80, 8, 0, 5, 0, 0, 0, 2, 0, 0];
+        var read = Opener.ClassFile.Read(code);
+        Checks.That("names and texts are read the way Java writes them", read is not null && read.UsedClasses is ["Lamp"] && read.Name == "Lamp" && read.Texts.SequenceEqual(["a\0b", "\U0001F600"]), string.Join(", ", read?.Texts ?? []));
     }
 
     private static TestPc WithUpdate(string work, out string path)

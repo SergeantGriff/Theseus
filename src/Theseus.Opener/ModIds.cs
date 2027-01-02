@@ -32,8 +32,22 @@ internal static partial class ModIds
     [GeneratedRegex("\"(id|modid|version|name)\"\\s*:\\s*\"([^\"\\\\]{1,200})\"")]
     private static partial Regex JsonLine();
 
-    [GeneratedRegex("""^\s*(modId|version|displayName)\s*=\s*["']([^"']{1,200})["']""", RegexOptions.Multiline)]
+    [GeneratedRegex("""^\s*(modId|version|displayName)\s*=\s*(?:"(?<2>[^"\r\n]{1,200})"|'(?<2>[^'\r\n]{1,200})')""", RegexOptions.Multiline)]
     private static partial Regex TomlLine();
+
+    // The start of a part, such as [[mods]]. In a comment or a text, two brackets mean nothing.
+    [GeneratedRegex("""^[ \t]*\[\[[ \t]*([^\]\r\n]{1,200}?)[ \t]*\]\]""", RegexOptions.Multiline)]
+    private static partial Regex TomlPart();
+
+    private static IEnumerable<(string Name, string Text)> TomlParts(string text)
+    {
+        for (var part = TomlPart().Match(text); part.Success;)
+        {
+            var next = part.NextMatch();
+            yield return (part.Groups[1].Value, text[(part.Index + part.Length)..(next.Success ? next.Index : text.Length)]);
+            part = next;
+        }
+    }
 
     public static ModId? Read(string file, byte[] data)
     {
@@ -78,7 +92,7 @@ internal static partial class ModIds
             var mod = find(json.RootElement);
             string found = Text(mod, id);
             var (called, needs) = others(mod);
-            return found.Length == 0 ? null : new ModId(loader, found, Text(mod, "version"), Text(mod, "name")) { AlsoCalled = called, Needs = [.. needs.Where(n => !NotMods.Contains(n))] };
+            return found.Length == 0 ? null : new ModId(loader, found, Text(mod, "version"), Text(mod, "name") is { Length: > 0 } name ? name : mod.TryGetProperty("metadata", out var about) ? Text(about, "name") : "") { AlsoCalled = called, Needs = [.. needs.Where(n => !NotMods.Contains(n))] };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
         {
@@ -92,14 +106,12 @@ internal static partial class ModIds
 
     private static ModId? FromToml(string loader, string text)
     {
-        int mods = text.IndexOf("[[mods]]", StringComparison.Ordinal);
-        if (mods < 0)
+        if (TomlParts(text).FirstOrDefault(p => p.Name == "mods").Text is not { } mods)
         {
             return null;
         }
 
-        int end = text.IndexOf("[[", mods + 8, StringComparison.Ordinal);
-        var parts = TomlLine().Matches(end < 0 ? text[mods..] : text[mods..end]).GroupBy(m => m.Groups[1].Value).ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
+        var parts = TomlLine().Matches(mods).GroupBy(m => m.Groups[1].Value).ToDictionary(g => g.Key, g => g.First().Groups[2].Value);
         return parts.TryGetValue("modId", out string? id)
             ? new ModId(loader, id, parts.GetValueOrDefault("version", ""), parts.GetValueOrDefault("displayName", "")) { Needs = NeedsInToml(text, id) }
             : null;
@@ -109,9 +121,8 @@ internal static partial class ModIds
     private static List<string> NeedsInToml(string text, string id)
     {
         var needs = new List<string>();
-        foreach (string part in text.Split("[[").Skip(1).Take(500))
+        foreach (var (head, part) in TomlParts(text).Take(500))
         {
-            string head = part.Split("]]")[0].Trim();
             if (head.StartsWith("dependencies.", StringComparison.Ordinal) && head["dependencies.".Length..].Trim('"', '\'', ' ') == id
                 && Dependency().Matches(part).ToDictionaryOfFirst() is var lines && lines.TryGetValue("modId", out string? other)
                 && !NotMods.Contains(other) && lines.GetValueOrDefault("mandatory", "true") == "true" && lines.GetValueOrDefault("type", "required") == "required")

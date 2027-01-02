@@ -35,7 +35,7 @@ internal sealed class GuardService() : WindowsService(Product.Guard)
     private Thread? _thread;
     private LogFile? _log;
     private KillWatch? _kills;
-    private readonly AutoResetEvent _leave = new(false), _alive = new(false);
+    private EventWaitHandle? _leave, _alive;
     private SealedTable<StopNote>? _note;
     private string _data = "";
     private MasterKey? _key;
@@ -58,11 +58,11 @@ internal sealed class GuardService() : WindowsService(Product.Guard)
         }
 
         ServiceControl.RestartAfter(Product.Guard, 5, 10, 30);
+        _leave = GuardSignal.Make(GuardSignal.Leave);
+        _alive = GuardSignal.Make(GuardSignal.Alive);
         _thread = new Thread(Watch) { IsBackground = true, Name = "Theseus, guard" };
         _thread.Start();
     }
-
-    protected override void OnOrder(uint order) => (order == ServiceControl.MakeRoom ? _leave : _alive).Set();
 
     protected override void OnEnd(EndReason reason)
     {
@@ -139,7 +139,7 @@ internal sealed class GuardService() : WindowsService(Product.Guard)
 
         using var ended = new ProgramWait(service);
         var moved = DateTime.UtcNow;
-        WaitHandle[] news = [_stop, _leave, ended, _alive];
+        WaitHandle[] news = [_stop, _leave!, ended, _alive!];
         int Next()
         {
             int next = WaitHandle.WaitAny(news, TimeSpan.FromMinutes(FrozenMinutes));

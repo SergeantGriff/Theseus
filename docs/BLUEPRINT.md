@@ -667,3 +667,12 @@ The builder adds small fixes to this table as they happen.
 | 8 | Updating Theseus itself has no button in the drawings. | "Update Theseus" is on the Built from page, next to the line about the new version. |
 | 8 | The blueprint didn't say who starts an update of Theseus. | The owner chose a setting for it on January 1, 2027: "Ask me first" or "Automatic". |
 | 8 | The fingerprint for an update has to come from somewhere. | It's the one that GitHub works out for each file. That catches a damaged or swapped download, but not someone who takes over the GitHub account. Only code signing does, which comes with the first public download. |
+| 9 | A .jar can be built with two lists of files: a harmless one for a scanner and another one for Java. | Theseus reads the list the way Java does. A file that can be read in more than one way, or that lies about a size, counts as one that can't be scanned, so it's held. |
+| 9 | The blueprint says that nothing is scanned while protection is paused, but not what happens to a game that starts then. | It isn't stopped. Theseus only remembers that it runs, and with which mods, so it never says later that such a mod didn't run. |
+| 9 | A new mod that another program keeps closed can't be held. | Minecraft doesn't start with it until it can be read, or until "Play anyway". |
+| 9 | "0 of 0 engines" at VirusTotal looked like a pass. | It counts as a file that VirusTotal has never seen. |
+| 9 | After a second crash, "Put my settings back" could bring back the broken settings. | They're compared with the copy that was last saved normally or put back. |
+| 9 | A restore that can't be finished was tried again every 10 seconds. | Everything goes back to how it was before the restore, and the user hears that it didn't work. |
+| 9 | The blueprint doesn't say what other Windows users of the same PC see. | Theseus works for one user. The window tells the others so, and closes. Administrators can still install, update and remove it. |
+| 9 | When another program keeps the scanner from starting, mods just stayed held. | The Dashboard says that the Theseus scanner isn't working. |
+| 9 | A program with the user's own rights can click in any window, close notifications and end the shield by the clock. | No program can prevent that. The shield comes back, and everything that lowers the protection still needs the yes that only the user can give Windows. |

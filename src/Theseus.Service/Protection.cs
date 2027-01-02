@@ -299,7 +299,7 @@ public sealed class Protection : IDisposable
     {
         if (_place.Installed)
         {
-            ServiceControl.Tell(Product.Guard, ServiceControl.StillMoving); // before anything that could take a while
+            GuardSignal.Send(GuardSignal.Alive); // before anything that could take a while
         }
 
         if (!_looking.TryEnter())
@@ -1239,7 +1239,7 @@ public sealed class Protection : IDisposable
         }
 
         _self.StepAside();
-        ServiceControl.Tell(Product.Guard, ServiceControl.MakeRoom);
+        GuardSignal.Send(GuardSignal.Leave);
         EndForUpdate?.Invoke();
     }
 

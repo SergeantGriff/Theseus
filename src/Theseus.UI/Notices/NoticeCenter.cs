@@ -272,9 +272,28 @@ internal sealed class NoticeCenter : IDisposable
 
     private async void Tick()
     {
+        if (_ticking)
+        {
+            return; // the service is still answering the last one, and no second counts twice
+        }
+
+        _ticking = true;
+        await TickOnce();
+        _ticking = false;
+    }
+
+    private async Task TickOnce()
+    {
         // While the mouse is on one of them, its time stands still and nothing on it changes.
+        bool away = _shown.Values.Any(s => s.Mild) && IsFullScreen();
         foreach (var (key, shown) in _shown.ToList())
         {
+            if (shown.Mild && away)
+            {
+                Remove(key); // the user started a game. It comes back when they can see it.
+                continue;
+            }
+
             if (shown.Window.IsMouseOver || shown.Window.IsKeyboardFocusWithin || !shown.Window.IsVisible)
             {
                 continue;
@@ -305,6 +324,7 @@ internal sealed class NoticeCenter : IDisposable
     }
 
     private int _ticks;
+    private bool _ticking;
 
     private void Redraw()
     {

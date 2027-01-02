@@ -559,7 +559,7 @@ public static partial class SettingsReader
 
     // ---- the simple part of YAML that settings files use
 
-    private sealed class Yaml
+    private sealed partial class Yaml
     {
         private readonly List<(int Indent, string Text)> _lines = [];
         private readonly Found _found;
@@ -744,8 +744,12 @@ public static partial class SettingsReader
                 throw new NotUnderstoodException();
             }
 
-            return value[0] == '\'' ? value[1..^1].Replace("''", "'") : value[1..^1].Replace("\\\"", "\"").Replace("\\n", "\n").Replace("\\\\", "\\");
+            return value[0] == '\'' ? value[1..^1].Replace("''", "'") : Escaped().Replace(value[1..^1], m => m.Value switch { "\\n" => "\n", "\\\"" => "\"", "\\\\" => "\\", var other => other });
         }
+
+        // One after the other, so a backslash that belongs to the one before it is never read twice.
+        [System.Text.RegularExpressions.GeneratedRegex(@"\\.")]
+        private static partial System.Text.RegularExpressions.Regex Escaped();
 
         // Where a name ends: a colon with a space after it, or at the end of the line.
         private static int Colon(string line)
